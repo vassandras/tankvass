@@ -116,13 +116,16 @@ static void sendTelemetry(uint32_t nowMs) {
     vmin = vbat;
   }
   if (vbat > 0.0f && (vmin == 0.0f || vbat < vmin)) vmin = vbat;
-  float vcc = analogReadMilliVolts(pins::SENSE_5V) * 2 / 1000.0f;
+  static float logic = NAN;
+  float logicNow = analogReadMilliVolts(pins::LOGIC_BATTERY) / 1000.0f * config::LOGIC_DIVIDER;
+  if (logicNow < config::LOGIC_MIN_VOLTS) logic = NAN;
+  else logic = isnan(logic) ? logicNow : logic * 0.9f + logicNow * 0.1f;
 
-  char line[200], l[12], r[12], t[12];
+  char line[200], l[12], r[12], t[12], b[12];
   int n = snprintf(line, sizeof line,
-                   "T:%d,%d,%d,%d;M:%d,%d;V:%.1f;VMIN:%.1f;S:%d;B:%d;FS:%u;E:%d;VCC:%.2f;TMP:%d;HZ:%d;F:%d;I:%s,%s;MT:%s\r\n",
+                   "T:%d,%d,%d,%d;M:%d,%d;V:%.1f;VMIN:%.1f;S:%d;B:%d;FS:%u;E:%d;LV:%s;TMP:%d;HZ:%d;F:%d;I:%s,%s;MT:%s\r\n",
                    rc.us[0], rc.us[1], rc.us[2], rc.us[3], out.left, out.right, vbat, vmin, slew, pos, fs,
-                   stop != 0 ? 1 : 0, vcc, (int)temperatureRead(), rxHz, stop, number(l, left), number(r, right),
+                   stop != 0 ? 1 : 0, number(b, logic), (int)temperatureRead(), rxHz, stop, number(l, left), number(r, right),
                    number(t, celsius));
   phone.send(line, n);
 }

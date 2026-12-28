@@ -135,7 +135,8 @@ data class TelemetrySnapshot(
     val slewRatePct: Int,
     val benediniPos: Int,
     val failSafeCount: Int,
-    val vccVolts: Float = 5.0f,
+    /** Külön 3S vezérlőakku; `null`, ha nincs mérés. */
+    val logicVolts: Float? = null,
     val mcuTempC: Int = 31,
     val rxHz: Int = 50,
     /** Vezérlő oldali VÉSZSTOP visszaigazolás (`E:`); `null`, ha a firmware nem küldi. */

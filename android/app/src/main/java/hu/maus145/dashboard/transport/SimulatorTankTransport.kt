@@ -72,7 +72,7 @@ class SimulatorTankTransport(
     /** A modell 12 V-os akkura készült; 2S-nél arányosan kisebb feszültséget ad. */
     private val voltageScale: Float get() = battery.critVolts / BatteryChemistry.LIPO_3S.critVolts
     private var ch3KillSwitch = false
-    private var vccFaultActive = false
+    private var logicBatteryLow = false
     private var loopJob: Job? = null
 
     init {
@@ -137,13 +137,13 @@ class SimulatorTankTransport(
         }
     }
 
-    fun toggleSimulatedVccFault(): Boolean {
-        vccFaultActive = !vccFaultActive
+    fun toggleSimulatedLogicBatteryLow(): Boolean {
+        logicBatteryLow = !logicBatteryLow
         appendLog(
-            if (vccFaultActive) "SIM PWR: 5,0V logikai sín túlfeszültség szimulálva (5,38 V)!"
-            else "SIM PWR: 5,0V logikai sín visszaállítva (4,98 V)"
+            if (logicBatteryLow) "SIM PWR: Vezérlőakku lemerülése szimulálva (9,2 V)!"
+            else "SIM PWR: Vezérlőakku visszaállítva (11,9 V)"
         )
-        return vccFaultActive
+        return logicBatteryLow
     }
 
     fun stepSimulation(dtSeconds: Float) {
@@ -183,7 +183,7 @@ class SimulatorTankTransport(
             slewRatePct = tuning.slewRatePct,
             benediniPos = benediniPos,
             failSafeCount = failSafeCount,
-            vccVolts = if (vccFaultActive) 5.38f else 4.98f,
+            logicVolts = if (logicBatteryLow) 9.2f else 11.9f,
             mcuTempC = 32 + (load * 4f).toInt(),
             rxHz = 50,
             estopActive = estopActive

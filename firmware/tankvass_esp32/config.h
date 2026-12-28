@@ -13,12 +13,14 @@ constexpr int PAIRING_BUTTON = 0;       // Az ESP32-lap BOOT gombja
 constexpr int I2C_SDA = 21;
 constexpr int I2C_SCL = 22;
 constexpr int TEMPERATURE = 16;         // DS18B20 adatvonal, 4,7k felhuzas
-constexpr int SENSE_5V = 32;            // 10k + 10k oszto
+constexpr int LOGIC_BATTERY = 32;       // Vezerloakku (3S), 47k + 10k oszto
 }
 
 namespace config {
 constexpr char BT_NAME[] = "TankVass";
 constexpr uint32_t PAIRING_HOLD_MS = 3000; // Ennyi gombnyomas torli a parositott telefont
+constexpr float LOGIC_DIVIDER = (47.0f + 10.0f) / 10.0f;
+constexpr float LOGIC_MIN_VOLTS = 5.0f; // Ez alatt USB-rol megy, nincs vezerloakku
 constexpr uint8_t INA226_LEFT_ADDR = 0x40;
 constexpr uint8_t INA226_RIGHT_ADDR = 0x41;
 constexpr float SHUNT_OHMS = 0.075f / 100.0f; // 100 A / 75 mV

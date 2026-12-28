@@ -24,16 +24,16 @@ class TelemetryParserTest {
         assertEquals(25, snap.slewRatePct)
         assertEquals(3, snap.benediniPos)
         assertEquals(1, snap.failSafeCount)
-        assertEquals(5.0f, snap.vccVolts, 0.01f)
+        assertNull(snap.logicVolts)
     }
 
     @Test
     fun parseLine_extendedTelemetryFields() {
         val snap = TelemetryParser.parseLine(
-            "T:1500,1500,1500,1500;M:1500,1500;V:12.3;VMIN:11.9;S:25;B:1;FS:0;VCC:4.96;TMP:34;HZ:50"
+            "T:1500,1500,1500,1500;M:1500,1500;V:12.3;VMIN:11.9;S:25;B:1;FS:0;LV:11.9;TMP:34;HZ:50"
         )
         assertNotNull(snap)
-        assertEquals(4.96f, snap!!.vccVolts, 0.01f)
+        assertEquals(11.9f, snap!!.logicVolts!!, 0.01f)
         assertEquals(34, snap.mcuTempC)
         assertEquals(50, snap.rxHz)
     }

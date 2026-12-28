@@ -73,7 +73,7 @@ Minden App → Arduino csomag **`START_BYTE = 255`** bájttal kezdődik és **`E
 `T:ch1,ch2,ch3,ch4;M:d6,d7;V:vbat;VMIN:vmin;S:slew;B:pos;FS:cnt\n`
 - Példa: `T:1500,1502,1000,2000;M:1500,1500;V:12.4;VMIN:11.8;S:2;B:3;FS:0`
 - Opcionális mezők a sor végén: `E:0|1` = vezérlő oldali VÉSZSTOP visszaigazolás. Az app a `202` VÉSZSTOP keretet `100 ms`-onként ismétli, amíg `E:1` nem érkezik, és `E:1` esetén akkor is VÉSZSTOP-ba lép, ha azt a vezérlő indította.
-- Az ESP32 további mezői: `F:` = leállás oka (`0` nincs, `1` kapcsolatvesztés, `2` app, `3` túláram, `4` túlmelegedés, `5` árammérő kiesése), `I:bal,jobb` = áram (A), `MT:` = legmelegebb hajtásszenzor (°C). Hiányzó mérés: `-`.
+- Az ESP32 további mezői: `F:` = leállás oka (`0` nincs, `1` kapcsolatvesztés, `2` app, `3` túláram, `4` túlmelegedés, `5` árammérő kiesése), `I:bal,jobb` = áram (A), `MT:` = legmelegebb hajtásszenzor (°C), `LV:` = külön 3S vezérlőakku (V; `VCC:` helyett). Hiányzó mérés: `-`.
 - A `TelemetryParser` minden hibás/csonka sort eldob (számláltan naplózza), és soha nem dob kezeletlen kivételt (`R07`, `R09`).
 
 ---

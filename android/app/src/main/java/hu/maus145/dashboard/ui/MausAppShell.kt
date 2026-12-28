@@ -97,7 +97,7 @@ fun MausAppShell(
     onFlashFirmware: (Int, String, Int) -> Unit,
     onTurretHoldChanged: (Int) -> Unit,
     onToggleCh3KillSwitch: () -> Unit,
-    onToggleVccFault: () -> Unit,
+    onToggleLogicBatteryLow: () -> Unit,
     onToggleSimAudioMute: () -> Unit
 ) {
     var showWiringSheet by remember { mutableStateOf(false) }
@@ -287,7 +287,7 @@ fun MausAppShell(
                         onFireCannon = { onTriggerQuickSound(3) },
                         onMgHoldChanged = onMgHoldChanged,
                         onToggleCh3KillSwitch = onToggleCh3KillSwitch,
-                        onToggleVccFault = onToggleVccFault,
+                        onToggleLogicBatteryLow = onToggleLogicBatteryLow,
                         onToggleSimAudioMute = onToggleSimAudioMute,
                         onStartTurretHome = onStartTurretHome,
                         onToggleAutoDrive = onToggleAutoDrive,

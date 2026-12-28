@@ -17,6 +17,7 @@ Lefordul, a vezérlési logikája PC-n tesztelt, de **valódi hardveren még nem
 - A legmelegebb DS18B20 70 °C felett leállít. Az áram- és hőhatár óvatos kezdőérték, az ESC valódi határa ismeretlen.
 - Áram- vagy hőleállás az appból oldható fel, telefon nélkül újraindítással.
 - **Bekötetlen szenzorral elindul, de az adott védelem nélkül.** Az app ilyenkor kötőjelet mutat.
+- A külön 3S vezérlőakkut is méri; az app 10,5 V alatt figyelmeztet, 9,5 V alatt kritikusat jelez.
 - Lefagyáskor a watchdog újraindít; ehhez kell a 74HCT125 `/OE` külső felhúzása.
 
 ## Mi hiányzik

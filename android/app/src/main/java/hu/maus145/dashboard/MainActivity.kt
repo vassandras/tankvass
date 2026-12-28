@@ -120,7 +120,7 @@ class MainActivity : ComponentActivity() {
                     onFlashFirmware = viewModel::flashFirmwareHex,
                     onTurretHoldChanged = viewModel::setTurretManualHold,
                     onToggleCh3KillSwitch = viewModel::toggleVirtualCh3KillSwitch,
-                    onToggleVccFault = viewModel::toggleSimulatedVccFault,
+                    onToggleLogicBatteryLow = viewModel::toggleSimulatedLogicBatteryLow,
                     onToggleSimAudioMute = viewModel::toggleSimAudioMute
                 )
             }

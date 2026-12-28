@@ -100,7 +100,7 @@ fun OverviewScreen(
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "1:6 • 2×3656 3000 KV • 12V / 5,0V kétzónás",
+                            text = "1:6 • Hajtásakku: ${uiState.settings.batteryChemistry.displayName} • Vezérlőakku: 3S",
                             style = TabularTelemetryStyle.copy(fontSize = 11.sp),
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -120,7 +120,7 @@ fun OverviewScreen(
 
                 val voltageOk = uiState.vminAlarm == VminAlarmLevel.OK
                 val rxOk = telemetry.failSafeCount == 0
-                val vccOk = telemetry.vccVolts in 4.75f..5.15f
+                val logicOk = uiState.logicAlarm == VminAlarmLevel.OK
 
                 // B irány: Spatial Cutaway HUD — a robbantott E-100 3 rétegéhez igazított lebegő státusz-jelzők
                 Box(
@@ -143,8 +143,8 @@ fun OverviewScreen(
                         modifier = Modifier.align(Alignment.TopStart).padding(6.dp)
                     )
                     SubsystemPill(
-                        label = "5,0V Sín: ${String.format(hu, "%.2f V", telemetry.vccVolts)} • ${telemetry.mcuTempC}°C",
-                        color = if (vccOk) mausColors.positive else mausColors.error,
+                        label = "Vezérlőakku: ${formatReading(telemetry.logicVolts)} V • ${telemetry.mcuTempC}°C",
+                        color = if (logicOk) mausColors.positive else mausColors.error,
                         modifier = Modifier.align(Alignment.CenterEnd).padding(6.dp)
                     )
                     SubsystemPill(

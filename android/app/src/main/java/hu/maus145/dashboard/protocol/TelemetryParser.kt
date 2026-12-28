@@ -42,7 +42,6 @@ object TelemetryParser {
 
         if (!vbat.isFinite() || !vmin.isFinite()) return null
 
-        val vcc = fields["VCC"]?.replace(',', '.')?.toFloatOrNull()?.takeIf { it.isFinite() } ?: 5.0f
         val mcuTemp = fields["TMP"]?.toIntOrNull() ?: 31
         val rxHz = fields["HZ"]?.toIntOrNull() ?: 50
 
@@ -66,7 +65,7 @@ object TelemetryParser {
             slewRatePct = slew,
             benediniPos = bPos,
             failSafeCount = fsCount,
-            vccVolts = vcc,
+            logicVolts = fields["LV"].toReading(),
             mcuTempC = mcuTemp,
             rxHz = rxHz,
             estopActive = estopActive,

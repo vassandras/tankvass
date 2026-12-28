@@ -72,7 +72,7 @@ fun ControlTestScreen(
     onFireCannon: () -> Unit,
     onMgHoldChanged: (Boolean) -> Unit,
     onToggleCh3KillSwitch: () -> Unit,
-    onToggleVccFault: () -> Unit,
+    onToggleLogicBatteryLow: () -> Unit,
     onToggleSimAudioMute: () -> Unit,
     onStartTurretHome: () -> Unit,
     onToggleAutoDrive: (Boolean) -> Unit,
@@ -217,13 +217,13 @@ fun ControlTestScreen(
                             ) { Text("VMIN esés") }
 
                             OutlinedButton(
-                                onClick = onToggleVccFault,
+                                onClick = onToggleLogicBatteryLow,
                                 colors = ButtonDefaults.outlinedButtonColors(
-                                    containerColor = if (uiState.isVccFaultSimulated) mausColors.error.copy(alpha = 0.22f) else Color.Transparent,
-                                    contentColor = if (uiState.isVccFaultSimulated) mausColors.error else MaterialTheme.colorScheme.onSurface
+                                    containerColor = if (uiState.isLogicBatteryLowSimulated) mausColors.error.copy(alpha = 0.22f) else Color.Transparent,
+                                    contentColor = if (uiState.isLogicBatteryLowSimulated) mausColors.error else MaterialTheme.colorScheme.onSurface
                                 ),
                                 modifier = Modifier.defaultMinSize(minHeight = 48.dp)
-                            ) { Text(if (uiState.isVccFaultSimulated) "5V VCC: HIBA" else "5V VCC Hiba") }
+                            ) { Text(if (uiState.isLogicBatteryLowSimulated) "Vezérlőakku: MERÜLT" else "Vezérlőakku merül") }
 
                             OutlinedButton(
                                 onClick = onSimulateFailSafe,
