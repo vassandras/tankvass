@@ -59,7 +59,7 @@ private:
     bool high, valid;
   };
 
-  static bool IRAM_ATTR onEdge(mcpwm_cap_channel_handle_t, const mcpwm_capture_event_data_t *e, void *arg) {
+  static bool onEdge(mcpwm_cap_channel_handle_t, const mcpwm_capture_event_data_t *e, void *arg) {
     Channel &c = *static_cast<Channel *>(arg);
     portENTER_CRITICAL_ISR(&mux_);
     if (e->cap_edge == MCPWM_CAP_EDGE_POS) {

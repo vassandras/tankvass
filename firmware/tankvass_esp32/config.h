@@ -25,8 +25,12 @@ constexpr uint32_t TASK_WATCHDOG_MS = 500;
 constexpr uint32_t LINK_TIMEOUT_MS = 500;       // App eletjel / friss Direct Drive
 constexpr uint32_t RC_TIMEOUT_MS = 500;
 
+// A motor KV-ja ismeretlen (3000..5000): ennel nagyobb gazt az app 100%-a sem adhat ki.
+// Csak a KV megmerese utan emelheto.
+constexpr int OUTPUT_CEILING_PCT = 60;
+
 // ESC-fuggo ertekek: padteszten kell igazolni!
-constexpr uint32_t REVERSE_NEUTRAL_HOLD_MS = 1000; // Ennyi semleges kell elore utan a tolatashoz
+constexpr uint32_t REVERSE_NEUTRAL_HOLD_MS = 2000; // Ennyi semleges kell elore utan a tolatashoz
 constexpr uint32_t DISABLE_AFTER_SAFE_MS = 2000;   // Biztonsagi allapotban ennyi semleges utan tilt az /OE
 constexpr uint32_t ARM_NEUTRAL_MS = 1000;          // Engedelyezes utan ennyi semleges az ESC-nek
 }

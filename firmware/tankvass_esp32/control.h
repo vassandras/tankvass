@@ -11,6 +11,7 @@ constexpr int NEUTRAL = 1500;
 constexpr int TURRET_MIN = 1400, TURRET_MAX = 1600; // R02
 constexpr int STICK_NEUTRAL_WINDOW = 60;
 constexpr int KILL_BELOW = 1200;
+constexpr int MAX_THROW = 500 * config::OUTPUT_CEILING_PCT / 100; // Oldalankent, minden vezerlesi modban
 
 inline int clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
 
@@ -34,6 +35,7 @@ struct Tuning {
 class Track {
 public:
   int step(int target, int slewPct, uint32_t nowMs, float dt) {
+    target = clampi(target, NEUTRAL - MAX_THROW, NEUTRAL + MAX_THROW);
     if (us_ > NEUTRAL) {
       wasForward_ = true;
       lastForwardMs_ = nowMs;

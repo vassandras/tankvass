@@ -54,7 +54,7 @@ static void drivesAndRespectsMaxSpeed() {
   CHECK(r.o.left == 1675 && r.o.right == 1675); // Gyari 35%
   r.fullSpeed();
   r.run(3000);
-  CHECK(r.o.left == 2000);
+  CHECK(r.o.left == NEUTRAL + MAX_THROW);
 }
 static void rampLimitsAcceleration() {
   Rig r;
@@ -69,7 +69,7 @@ static void everyStopIsImmediate() {
     r.fullSpeed();
     r.rc.us[0] = 2000;
     r.run(2000);
-    CHECK(r.o.left == 2000);
+    CHECK(r.o.left == NEUTRAL + MAX_THROW);
     if (how == 0) r.send({255, 202, 1, 254});
     if (how == 1) r.rc.us[2] = 1000;
     if (how == 2) r.rc.alive[0] = false;
@@ -94,7 +94,7 @@ static void restartNeedsReleasedSticks() {
   r.run(20);
   r.rc.us[0] = 2000;
   r.run(1000);
-  CHECK(r.o.left == 2000);
+  CHECK(r.o.left == NEUTRAL + MAX_THROW);
 }
 static void reverseWaitsForNeutralHold() {
   Rig r;
@@ -103,14 +103,14 @@ static void reverseWaitsForNeutralHold() {
   r.run(1000);
   r.rc.us[0] = 1000;
   uint32_t firstNeutral = 0, firstReverse = 0;
-  for (int i = 0; i < 300 && !firstReverse; i++) {
+  for (int i = 0; i < 500 && !firstReverse; i++) {
     r.run(10);
     if (r.o.left == NEUTRAL && !firstNeutral) firstNeutral = r.t;
     if (r.o.left < NEUTRAL) firstReverse = r.t;
   }
   CHECK(firstNeutral && firstReverse - firstNeutral >= config::REVERSE_NEUTRAL_HOLD_MS - 10);
   r.run(1000);
-  CHECK(r.o.left == 1000);
+  CHECK(r.o.left == NEUTRAL - MAX_THROW);
   Rig still; // Allo helyzetbol nincs varakozas, igy helyben fordulhat
   still.fullSpeed();
   still.rc.us[1] = 2000;
@@ -175,6 +175,15 @@ static void worksWithoutReceiverButLossStopsEverything() {
   s.run(10);
   CHECK(s.stopped());
 }
+static void noModeExceedsOutputCeiling() {
+  Rig r;
+  r.fullSpeed();
+  for (int i = 0; i < 20; i++) { r.send({255, 203, 220, 220, 150, 254}); r.run(100); }
+  CHECK(r.o.left == NEUTRAL + MAX_THROW);
+  r.send({255, 200, 2, 1, 80, 40, 254});
+  for (int i = 0; i < 20; i++) { r.send({255, 202, 3, 254}); r.run(250); }
+  CHECK(r.o.left == NEUTRAL - MAX_THROW);
+}
 static void parserResyncsAfterNoise() {
   protocol::FrameParser p;
   int frames = 0;
@@ -207,8 +216,9 @@ int main() {
   testerOffReturnsControlToRc();
   turretStaysInSafeRange();
   worksWithoutReceiverButLossStopsEverything();
+  noModeExceedsOutputCeiling();
   parserResyncsAfterNoise();
   survivesMillisWrap();
-  printf(failures ? "SIKERTELEN: %d hiba\n" : "SIKERES: 14 teszt\n", failures);
+  printf(failures ? "SIKERTELEN: %d hiba\n" : "SIKERES: 15 teszt\n", failures);
   return failures != 0;
 }

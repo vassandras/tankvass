@@ -1,7 +1,36 @@
-# Firmware állapota (2026-12-28)
+# Firmware
 
-**Az itt lévő AVR (Uno/Nano) firmware nem használható motorral.** A vezérlő típusa még nincs eldöntve,
-ezért az AVR-ág áll. A hibás v1.1.0-s `maus_145_bridge.hex` kikerült az appból, hogy ne lehessen feltölteni.
+**A tank vezérlője az eredeti ESP32 (WROOM-32) lesz.** A firmware a `tankvass_esp32/` mappában van.
+Lefordul, a vezérlési logikája PC-n tesztelt, de **valódi hardveren még nem futott**.
+
+## Mit tud most
+
+- Futaba CH1–CH4 mérés és ESC-, toronykimenet hardveres időzítéssel.
+- Bluetooth SPP a meglévő parancsokkal és telemetriával, `TankVass` néven. HC-05 nem kell.
+- VÉSZSTOP visszaigazolással, CH3 kill switch, jelvesztés, beragadt parancs: azonnali 1500 µs, 2 s után kimenettiltás.
+- Leállás után csak elengedett karokkal indul újra.
+- Tolatás előre menet után csak 2 s semleges után (ESC-függő, állítható).
+- Oldalanként legfeljebb 60% kimenet, amíg a motor KV-ja ismeretlen (`OUTPUT_CEILING_PCT`).
+- Lefagyáskor a watchdog újraindít; ehhez kell a 74HCT125 `/OE` külső felhúzása.
+
+## Mi hiányzik
+
+- Hang, áram-, hő- és fordulatmérés, túláramvédelem. A bal INA226-ról csak a feszültséget olvassa.
+- A löveg-orsó tiltva van, amíg a végállások nincsenek bekötve.
+- ESC-tanítás az appból, vezeték nélküli frissítés.
+- **Bluetooth-hozzáférés védelme:** most bárki párosíthat a tankkal, padteszten kívül így nem használható.
+
+## Fordítás
+
+```
+arduino-cli compile --fqbn esp32:esp32:esp32:PartitionScheme=min_spiffs firmware/tankvass_esp32
+g++ -std=c++17 firmware/tests/control_test.cpp -o control_test && ./control_test
+```
+
+# A régi AVR-firmware (leállítva)
+
+**Az itt lévő AVR (Uno/Nano) firmware nem használható motorral.** A vezérlő az ESP32 lett,
+ezért az AVR-ág leállt. A hibás v1.1.0-s `maus_145_bridge.hex` kikerült az appból, hogy ne lehessen feltölteni.
 
 `sim/bridge_sim.c` a firmware-t simavr szimulátorban futtatja (nem valódi hardver).
 

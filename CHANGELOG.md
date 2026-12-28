@@ -24,7 +24,8 @@ A nyitott feladatok, hardveres kérdések és architektúra-döntések a [ROADMA
 - **AVR firmware (félkész, nem kiadott):** lásd [firmware/README.md](firmware/README.md).
 - **Hibás beépített `.hex` eltávolítva** az appból.
 - **USB-engedélykérés javítva:** Android 14-től a rendszer kivételt dobott rá, így a firmware-telepítés nem indulhatott el.
-- **CI:** minden feltöltésnél unit teszt, lint és debug APK.
+- **ESP32 firmware alapjai** (`firmware/tankvass_esp32`): az Arduino, a HC-05 és a Benedini helyett. Hardveren még nem futott.
+- **CI:** minden feltöltésnél app- és firmware-tesztek, lint, debug APK és ESP32 fordítás.
 - **Fizikai padteszt (`v1.2.0`):** `v6.docx` 7.1 fizikai padteszt elvégzése a kész hardveren.
 
 ## [1.1.0] - 2026-12-27 — Next-Gen UI/UX Frissítés (Mind az 5 Képernyő Választott Irányai)
