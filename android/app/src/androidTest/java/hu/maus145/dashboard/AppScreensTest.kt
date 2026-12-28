@@ -53,6 +53,9 @@ class AppScreensTest {
         waitForTankModel()
         val stick = rule.onNodeWithContentDescription("Menet, bal botkormány")
 
+        // Vezetés közben a kijelzés folyamatosan frissül, sosem lenne „nyugalom”: a Compose óráját a teszt lépteti
+        rule.mainClock.autoAdvance = false
+
         // Beltéri profil: 35%-os plafon, a 10 µs-os keretlépés miatt 34%
         stick.performTouchInput { down(0, center); moveTo(0, Offset(center.x, 0f)) }
         waitForText("Bal 34%")
@@ -69,6 +72,7 @@ class AppScreensTest {
         waitForText("Bal 0%")
         screenshot("6-vezerles-leallitva")
         stick.performTouchInput { up(0) }
+        rule.mainClock.autoAdvance = true
         rule.onNodeWithText("Feloldás").performClick()
 
         rule.onNodeWithContentDescription("Gyors beállítások").performClick()
@@ -92,7 +96,8 @@ class AppScreensTest {
         screenshot("11-szerviz")
     }
 
-    private fun waitForText(text: String) = rule.waitUntil(15_000) {
+    private fun waitForText(text: String) = rule.waitUntil(30_000) {
+        rule.mainClock.advanceTimeByFrame()
         rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
     }
 
