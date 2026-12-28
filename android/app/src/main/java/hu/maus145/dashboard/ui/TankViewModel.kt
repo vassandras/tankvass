@@ -157,6 +157,7 @@ class TankViewModel(application: Application) : AndroidViewModel(application) {
                 addEvent("HC-05", LogLevel.OK, "Automatikusan kapcsolódva a mentett HC-05-höz ($address).")
                 sendTuningImmediate(_uiState.value.settings.activeTuning)
                 startHeartbeatLoop()
+                startEstopSyncLoop()
             } else {
                 addEvent("HC-05", LogLevel.INFO, "Mentett HC-05 nem elérhető indításkor — Szimulátor aktív.")
             }
@@ -266,6 +267,7 @@ class TankViewModel(application: Application) : AndroidViewModel(application) {
                     addEvent("HC-05", LogLevel.OK, "Kapcsolódva: $address (9600 bps, 8N1)")
                     sendTuningImmediate(_uiState.value.settings.activeTuning)
                     startHeartbeatLoop()
+                    startEstopSyncLoop()
                 }
                 .onFailure { err ->
                     addEvent("HC-05", LogLevel.CRIT, err.message ?: "Kapcsolódási hiba")
