@@ -52,7 +52,7 @@ data class TopBarUiState(
     val vminVolts: Float = 11.8f,
     val batteryPercent: Int = 93,
     val vminAlarm: VminAlarmLevel = VminAlarmLevel.OK,
-    val batteryChemistry: BatteryChemistry = BatteryChemistry.LIPO_2S,
+    val batteryChemistry: BatteryChemistry = BatteryChemistry.LIPO_3S,
     val gndOk: Boolean = true,
     val isEstopActive: Boolean = false,
     val isEstopUnconfirmed: Boolean = false,

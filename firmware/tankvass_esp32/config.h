@@ -30,7 +30,9 @@ constexpr uint32_t RC_TIMEOUT_MS = 500;
 constexpr int OUTPUT_CEILING_PCT = 60;
 
 // ESC-fuggo ertekek: padteszten kell igazolni!
-constexpr uint32_t REVERSE_NEUTRAL_HOLD_MS = 2000; // Ennyi semleges kell elore utan a tolatashoz
+// Elore utan ennyi semleges kell a tolatashoz. Kozvetlen tolatasra allitott ESC-nel 0:
+// ekkor varakozas nelkul, de tovabbra is rampaval halad at a semlegesen.
+constexpr uint32_t REVERSE_NEUTRAL_HOLD_MS = 2000;
 constexpr uint32_t ARM_NEUTRAL_MS = 1000;          // Indulas es a hajtas bekapcsolasa utan ennyi semleges az ESC-nek
 
 // Hajtasakku jelenlete a bal INA226 alapjan (2S es 3S eseten is jo hiszterezis)

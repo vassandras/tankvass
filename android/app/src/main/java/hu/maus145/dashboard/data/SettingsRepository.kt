@@ -36,7 +36,7 @@ data class PersistedAppSettings(
     val activeProfile: DrivingProfileId = DrivingProfileId.INDOOR,
     val activeTuning: TuningFrame = ProfilePresets.INDOOR,
     val customProfile: TuningFrame? = null,
-    val batteryChemistry: BatteryChemistry = BatteryChemistry.LIPO_2S,
+    val batteryChemistry: BatteryChemistry = BatteryChemistry.LIPO_3S,
     val vCalFactor: Float = 1.0f,
     val turretHomeMode: TurretHomeMode = TurretHomeMode.TIMED_SPINDLE,
     val wiringChecklistDone: Set<String> = emptySet(),
@@ -142,7 +142,7 @@ class SettingsRepository(private val context: Context) {
             activeTuning = activeTuning,
             customProfile = customTuning,
             batteryChemistry = p[Keys.CHEMISTRY]?.let { runCatching { BatteryChemistry.valueOf(it) }.getOrNull() }
-                ?: BatteryChemistry.LIPO_2S,
+                ?: BatteryChemistry.LIPO_3S,
             vCalFactor = (p[Keys.VCAL_FACTOR] ?: 1.0f).coerceIn(0.85f, 1.15f),
             turretHomeMode = p[Keys.TURRET_HOME_MODE]?.let { runCatching { TurretHomeMode.valueOf(it) }.getOrNull() }
                 ?: TurretHomeMode.TIMED_SPINDLE,

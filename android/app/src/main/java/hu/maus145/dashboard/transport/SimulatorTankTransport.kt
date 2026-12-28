@@ -42,7 +42,7 @@ class SimulatorTankTransport(
     override val health: StateFlow<ConnectionHealth> = _health.asStateFlow()
 
     private val _telemetry = MutableStateFlow(
-        TelemetrySnapshot(1500, 1500, 1500, 1500, 1500, 1500, 8.3f, 8.0f, 25, 1, 0)
+        TelemetrySnapshot(1500, 1500, 1500, 1500, 1500, 1500, 12.4f, 11.8f, 25, 1, 0)
     )
     override val telemetry: StateFlow<TelemetrySnapshot> = _telemetry.asStateFlow()
 
@@ -66,7 +66,7 @@ class SimulatorTankTransport(
     private var directD7Us = 1500
     private var benediniPos = 1
     private var failSafeCount = 0
-    private var battery = BatteryChemistry.LIPO_2S
+    private var battery = BatteryChemistry.LIPO_3S
     private var vminVolts = 11.8f * voltageScale
 
     /** A modell 12 V-os akkura készült; 2S-nél arányosan kisebb feszültséget ad. */
