@@ -65,7 +65,7 @@ class Stk500v1Flasher(private val context: Context) {
         val manager = usbManager() ?: return
         val dev = manager.deviceList.values.firstOrNull { it.deviceId == deviceId } ?: return
         val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        val pi = PendingIntent.getBroadcast(context, 0, Intent(ACTION_USB_PERMISSION), flags)
+        val pi = PendingIntent.getBroadcast(context, 0, Intent(ACTION_USB_PERMISSION).setPackage(context.packageName), flags)
         manager.requestPermission(dev, pi)
     }
 
@@ -91,7 +91,7 @@ class Stk500v1Flasher(private val context: Context) {
         )
         return try {
             val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
-            val pi = PendingIntent.getBroadcast(context, 0, Intent(ACTION_USB_PERMISSION), flags)
+            val pi = PendingIntent.getBroadcast(context, 0, Intent(ACTION_USB_PERMISSION).setPackage(context.packageName), flags)
             manager.requestPermission(dev, pi)
             withTimeoutOrNull(timeoutMs) { deferred.await() } ?: manager.hasPermission(dev)
         } finally {

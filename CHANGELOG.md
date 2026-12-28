@@ -22,6 +22,8 @@ A nyitott feladatok, hardveres kérdések és architektúra-döntések a [ROADMA
 - **VÉSZSTOP visszaigazolás (app):** az app a parancsot a telemetria `E:1` mezőjéig ismétli, a fejléc jelzi, ha nincs visszaigazolás, és a vezérlő saját Fail-Safe állapota is megjelenik.
 - **Direct Drive (app):** a `Pre-Flight` a tartott gázt ismételve küldi, így a vezérlő leállhat, ha elmarad a parancs.
 - **AVR firmware (félkész, nem kiadott):** lásd [firmware/README.md](firmware/README.md).
+- **Hibás beépített `.hex` eltávolítva** az appból.
+- **USB-engedélykérés javítva:** Android 14-től a rendszer kivételt dobott rá, így a firmware-telepítés nem indulhatott el.
 - **CI:** minden feltöltésnél unit teszt, lint és debug APK.
 - **Fizikai padteszt (`v1.2.0`):** `v6.docx` 7.1 fizikai padteszt elvégzése a kész hardveren.
 

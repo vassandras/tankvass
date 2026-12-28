@@ -1,7 +1,7 @@
 # Firmware állapota (2026-12-28)
 
 **Az itt lévő AVR (Uno/Nano) firmware nem használható motorral.** A vezérlő típusa még nincs eldöntve,
-ezért az AVR-ág áll. Az appba épített `maus_145_bridge.hex` még a régi, hibás v1.1.0-s fordítás.
+ezért az AVR-ág áll. A hibás v1.1.0-s `maus_145_bridge.hex` kikerült az appból, hogy ne lehessen feltölteni.
 
 `sim/bridge_sim.c` a firmware-t simavr szimulátorban futtatja (nem valódi hardver).
 

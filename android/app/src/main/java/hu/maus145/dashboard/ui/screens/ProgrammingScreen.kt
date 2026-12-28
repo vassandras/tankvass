@@ -361,6 +361,12 @@ fun ProgrammingScreen(
                             style = TabularTelemetryStyle.copy(fontSize = 11.sp),
                             color = mausColors.positive
                         )
+                    } else {
+                        Text(
+                            text = "Nincs beépített firmware: a korábbi hibás volt, az új még nem készült el.",
+                            style = TabularTelemetryStyle.copy(fontSize = 11.sp),
+                            color = mausColors.warning
+                        )
                     }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = { hexPickerLauncher.launch(arrayOf("*/*")) }, modifier = Modifier.defaultMinSize(minHeight = 48.dp)) {
