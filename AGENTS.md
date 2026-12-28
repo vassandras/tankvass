@@ -15,7 +15,7 @@ Ez a szabálykönyv automatikusan érvényes a **Panzer VIII Maus „145”** mo
   * A `D9` tesztelése kizárólag **`N = 1500 µs`** (`150 ×10 µs`) semleges pozícióból indulhat.
   * A **`TO` (Auto Sweep)** üzemmód a `D9` kimeneten alapértelmezésben tiltott (csak külön megerősítéssel és explicit felhasználói felelősségvállalással oldható fel, mivel a végállás-ütközés menetszakadást okozhat).
 * **R03 — 3000 KV hajtás- és tápvédelem:**
-  * A két **3656-os (3000 KV)** BLDC motor (`~36 000 RPM @ 12 V`) és a fém/réz/bronz csigahajtómű védelmére az Arduino és az app kötelezően alkalmazza a **`SLEW_RATE`** lágyindítási gázrámpát (`1–100%`) és a **`MAX_SPD`** sebességkorlátot (`20–100%`).
+  * A két **3656-os (3000 KV)** BLDC motor (`~36 000 RPM @ 12 V`) és a fém/réz/bronz csigahajtómű védelmére az Arduino és az app kötelezően alkalmazza a **`SLEW_RATE`** lágyindítási gázrámpát (`1–100%`) és a **`MAX_SPD`** sebességkorlátot (`20–60%`; a felső határ a firmware kimeneti plafonja).
   * Kettős **`VMIN`** terhelési feszültség-riasztás: **`< 10,5 V`** (2S LiPo: `< 7,0 V`) esetén sárga figyelmeztetés, **`< 9,5 V`** (2S LiPo: `< 6,4 V`) esetén piros kritikus brownout riasztás és kötelező eseménynapló-bejegyzés.
   * **Fizikai hardverkorlátok (dokumentációs és UI-figyelmeztetési kötelezettség):** a **Benedini TBS5 II** és a **Futaba R617FS** miatt a logikai sín szigorúan **max. `5,0 V`** (`6,0 V` BEC/akku tilos); külső `5,0 V` UBEC használatakor **mindkét MODELCRAFT ESC** szervócsatlakozójából ki kell húzni és le kell szigetelni a piros (`+`) BEC szálat; a `2200 µF / 25 V` puffer max. **`17,5 V`**-ig biztonságos (`6S LiPo` tilos); az alsó hajtótér és a felső hangtér **kétzónás csillagpontos GND**-je kötelezően közösített; a HC-05 `RXD` lába kizárólag **`1 kΩ + 2 kΩ`** feszültségosztón át köthető az Arduino `D11` lábára.
 * **R04 — Aktív munkamenet ébrentartása & Hold-biztonság:**
@@ -24,6 +24,7 @@ Ez a szabálykönyv automatikusan érvényes a **Panzer VIII Maus „145”** mo
 * **R05 — Szimulátor és éles HC-05 szigorú elkülönítése:**
   * Az alkalmazás absztrakt **`TankTransport`** interfészen keresztül kommunikál, két elkülönített implementációval: valódi **HC-05 Bluetooth Classic SPP** és beépített **Szimulátor mód**.
   * A felületnek minden nézetben egyértelműen jeleznie kell, hogy **`ÉLES HC-05`** vagy **`SZIMULÁTOR`** módban fut-e a munkamenet; szimulált adatok soha nem keveredhetnek valódi hardver-telemetriával.
+  * A Vezérlés képernyő botkormányai csak **Szimulátor módban** élnek; éles módban a Futaba vezet. Hiányzó szenzornál a felület `–` jelet és „Nincs adat” állapotot mutat, soha nem egészséges értéket.
 
 ---
 
@@ -33,7 +34,7 @@ Ez a szabálykönyv automatikusan érvényes a **Panzer VIII Maus „145”** mo
   * A rendszer műszaki igazságforrása a `v6.docx` specifikáció: **9600 bps, 8N1 UART**, bináris keretezett parancsok (`START_BYTE = 255`, `END_BYTE = 254` — Finomhangolás `10 B`, EK2-0939 `7 B`, Benedini `5 B`, dedikált VÉSZSTOP `4 B` `[255, 202, 1/0, 254]`), valamint az ASCII telemetria sor (`T:ch1,ch2,ch3,ch4;M:d6,d7;V:vbat;VMIN:vmin;S:slew;B:pos;FS:cnt`).
   * A csatornakiosztás, Encoder pozíciók (`Pos 11 = Vol+`, `Pos 12 = Vol−`) és bájttartományok pontosan egyszer, központi protokoll-definícióban szerepelhetnek (`android/` és `firmware/` szinkronban).
 * **R07 — Bájttartomány- és keretvalidáció:**
-  * Minden kimenő numerikus paramétert kötelező a `v6` határok közé szorítani (`coerceIn` / `clamp`): `DEADBAND` (`0–50`), `MAX_SPD` (`20–100`), `MIX_RATIO` (`20–100`), `SLEW_RATE` (`1–100`), `CH1_TRIM`/`CH2_TRIM`/`MIX_MODE_FLAGS`/`AUX_CH3_CH4_CFG` (`0–253`), `PULSE_X10US` (`80–220`), `SWEEP_SPD` (`1–100`), `ENCODER_POS` (`1–12`).
+  * Minden kimenő numerikus paramétert kötelező a `v6` határok közé szorítani (`coerceIn` / `clamp`): `DEADBAND` (`0–50`), `MAX_SPD` (`20–60`), `MIX_RATIO` (`20–100`), `SLEW_RATE` (`1–100`), `CH1_TRIM`/`CH2_TRIM`/`MIX_MODE_FLAGS`/`AUX_CH3_CH4_CFG` (`0–253`), `PULSE_X10US` (`80–220`), `SWEEP_SPD` (`1–100`), `ENCODER_POS` (`1–12`).
   * **Keret-ütközés tilalma:** adatbájt értéke soha nem lehet `254` vagy `255` (kizárólag `0–253` engedélyezett payloadként).
   * A telemetria-parser nem omolhat össze hiányos, zajos vagy csonka soros sorok esetén; hibás sort eldob és naplóz.
 * **R08 — Tiszta Kotlin/Compose architektúra:**
@@ -57,7 +58,7 @@ Ez a szabálykönyv automatikusan érvényes a **Panzer VIII Maus „145”** mo
   * Célplatform: **`minSdk 26` (Android 8.0+)** / **`targetSdk 35`**.
   * Kompakt képernyőn (telefon) alsó **`NavigationBar`** + függőlegesen görgethető kártyák; közepes/bővített képernyőn (tablet) bal oldali **`NavigationRail`** + többoszlopos kártyarács, álló és fekvő tájolás támogatásával.
 * **R13 — Kéretlen UI tilalma:**
-  * Az 5 kanonikus menüpont (`1. Áttekintés`, `2. Beállítások`, `3. Irányítás teszt`, `4. Hang teszt`, `5. Programozás`), a tartós felső állapotsáv, valamint a jóváhagyott kiegészítő nézetek (az `1. Áttekintés` **Virtuális mozgatható tank** nézete, a **Kapcsolási segédlet** és az `5. Programozás` **Beállítási segédlete**) struktúrája rögzített. Új képernyő, gomb vagy szekció csak előzetes felhasználói egyeztetéssel adható hozzá.
+  * Az 5 kanonikus menüpont (`Áttekintés`, `Beállítások`, `Vezérlés`, `Hang`, `Telepítés`), a tartós felső állapotsáv (a teljes képernyős Vezérlésen a saját kijelzősáv), valamint a jóváhagyott kiegészítő nézetek (az Áttekintés **robbantott E-100-a**, a Telepítés **Szerviz** füle a **Kapcsolási segédlettel** és a **Beállítási segédlet**) struktúrája rögzített. Új képernyő, gomb vagy szekció csak előzetes felhasználói egyeztetéssel adható hozzá.
 
 ---
 

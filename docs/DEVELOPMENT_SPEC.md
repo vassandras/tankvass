@@ -18,8 +18,9 @@ Alapja a `v6.docx` kanonikus műszaki SSOT, a `v2.html` UX-referencia, a [ROADMA
 | `domain/` | `TankController`, `SafetyGuard`, `BatteryEstimator`, `SmartRoutines` | `VÉSZSTOP`, `D9` clamp, `SLEW_RATE` és mixer számítás, akku `%`, `Torony Home` / `Auto menet` / `Auto lövés` / `Pre-Flight` |
 | `data/` | `SettingsRepository` (`DataStore`) | Gyári + `1` Egyéni profil, `V_CAL`, akkukémia, `D9` Home mód, pipálható kapcsolási ellenőrzőlista |
 | `ui/theme/` | `MausTheme`, `MausColors`, `MausTypography` | Aurora Dark (`#121314`) / Light (`#F4F5F7`) tokenek, Deep Petrol (`#03494E`), Steel Cyan (`#5E8D9C`), `tabular-nums` |
-| `ui/components/` | `TopStatusBar`, `VirtualTankCanvas`, `PwmOscilloscopeCanvas`, `ChannelBar` | Tartós felső állapotsáv, mozgatható Maus „145” vektor-tank, 50 Hz PWM szkóp, élő µs sávok |
-| `ui/screens/` | `OverviewScreen`, `SettingsScreen`, `ControlTestScreen`, `SoundTestScreen`, `ProgrammingScreen`, `WiringGuideSheet` | Az 5 kanonikus nézet + a Kapcsolási segédlet |
+| `ui/components/` | `TopStatusBar`, `TankScene`, `PwmOscilloscopeCanvas`, `CockpitGauges`, `WiringGuideSheet` | Tartós felső állapotsáv, térbeli E-100 (WebView, csak megjelenít), 50 Hz PWM szkóp, Kapcsolási segédlet |
+| `ui/screens/` | `HomeScreen`, `SettingsScreen`, `DriveScreen`, `SoundTestScreen`, `ProgrammingScreen` (`ServicePanel`, `ServoTester`) | Az 5 kanonikus nézet, a Telepítésen belül a Szerviz füllel |
+| `android/tankview/` | `tank.js` (three.js) | A térbeli modell forrása; `npm ci && npm run build` az `assets/tank/tankview.js` fájlba építi |
 
 ### 1.2. Firmware (`firmware/maus_145_bridge/`)
 - `maus_145_bridge.ino`: fő vezérlőhurok (`20 ms` / `50 Hz` PWM ciklus + nem-blokkoló soros feldolgozás).
@@ -95,11 +96,11 @@ Minden App → Arduino csomag **`START_BYTE = 255`** bájttal kezdődik és **`E
   - Telefon (`< 600 dp`): 2 soros kompakt `TopStatusBar` (`1. sor`: `145` + `HC-05/SZIM` + Téma + piros `VÉSZSTOP`; `2. sor`: `VBAT` + `%` • `VMIN` • `GND` • `ms`) + alsó `NavigationBar` (`5` menüpont).
   - Tablet (`≥ 600 dp`): 1 soros `TopStatusBar` + bal oldali `NavigationRail` + többoszlopos kártyarács.
 - **5 kanonikus nézet + segédletek:**
-  1. `1. Áttekintés`: 4 KPI, **Virtuális mozgatható Maus „145” Canvas** (referencia: [tank_simulator_preview.html](file:///e:/Dev/AppVass/docs/tank_simulator_preview.html)), `CH1–CH4`/`D6–D9` élő sávok, **Okos funkciók** (`Torony Home`, `Auto menet`, `Auto lövés`, `Pre-Flight`), `SZIM` módban 2D botkormány + VMIN/FS teszt (`ÉLES` módban 4 fő hangtrigger + gyors profilváltó), eseménynapló + CSV, **Kapcsolási segédlet** megnyitása.
-  2. `2. Beállítások`: Profilok (`Beltéri 35%`, `Kültéri 100%`, `Egyéni`), keverés, 3000 KV védelem (`MAX_SPD`, `SLEW_RATE`), `Aux CH3/CH4`, `V_CAL` + akkukémia, `D9 Torony Home` mód.
-  3. `3. Irányítás teszt (EK2-0939)`: `KI / N / M / TO`, `80–220 ×10µs` tárcsa, `DISPLAY LED`, célkimenet (`Mind/D6/D7/D8/D9`), 50 Hz PWM oszcilloszkóp Canvas, `D9` `1400–1600 µs` korlát + figyelmeztető banner.
-  4. `4. Hang teszt (TBS5 II)`: `Pos 1–5`, `Pos 11 Vol+`, `Pos 12 Vol−` (haptikus + vizuális/UART visszajelzés), Hold biztonság, `1–12` Encoder monitor, UART csomag-előnézet.
-  5. `5. Programozás (TBS5 II)`: `#1–#3` Paraméter-asszisztens LED-villanás szimulátorral, 4 lépéses Betanító varázsló (`Pos 1–5` + `6–10` skip + `Readjustment`), **Beállítási segédlet** (Futaba `FASST 7CH`, TBS5 `Prog` LED-kódok, **MODELCRAFT ESC gázút-kalibráció `1500/2000/1000 µs`**, 3000 KV / `D9` protokoll).
+  1. `Áttekintés`: robbantott, forgatható E-100, a részekre koppintva élő adatok (hiányzó szenzornál „Nincs adat”), `Vezetés indítása`.
+  2. `Beállítások`: Profilok (`Beltéri 35%`, `Kültéri 60%`, `Egyéni`), keverés, 3000 KV védelem (`MAX_SPD`, `SLEW_RATE`), `Aux CH3/CH4`, `V_CAL` + akkukémia, `D9 Torony Home` mód.
+  3. `Vezérlés`: fekvő, teljes képernyős nézet két botkormánnyal. Adatút: botkormány → `PhoneSticks` → `MausProtocol` (`203`) → szimulátor → telemetria → kijelzés. Éles módban a botkormányok tiltva vannak, a Futaba vezet.
+  4. `Hang`: `Pos 1–5`, `Pos 11 Vol+`, `Pos 12 Vol−` (haptikus + vizuális/UART visszajelzés), Hold biztonság, `1–12` Encoder monitor, UART csomag-előnézet.
+  5. `Telepítés`: `#1–#3` Paraméter-asszisztens LED-villanás szimulátorral, 4 lépéses Betanító varázsló (`Pos 1–5` + `6–10` skip + `Readjustment`), **Beállítási segédlet** (Futaba `FASST 7CH`, TBS5 `Prog` LED-kódok, **MODELCRAFT ESC gázút-kalibráció `1500/2000/1000 µs`**, 3000 KV / `D9` protokoll). **Szerviz** fül: `EK2-0939` tesztelő (`D9` `1400–1600 µs` korláttal), próbák, hibaszimuláció, **Kapcsolási segédlet**, eseménynapló + CSV.
 
 ---
 

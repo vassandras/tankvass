@@ -19,6 +19,14 @@ A nyitott feladatok, hardveres kérdések és architektúra-döntések a [ROADMA
 
 ## [Unreleased]
 
+- **Új kinézet (`D20`):** fekete–petrol felület, Red Hat Display, Instrument Sans és Red Hat Mono betűk, új alsó menü.
+- **Áttekintés:** robbantott, ujjal forgatható térbeli E-100 (`android/tankview`), internet nélkül; a részekre koppintva élő adatok. Hiányzó szenzornál „Nincs adat”.
+- **Vezérlés:** fekvő, teljes képernyős nézet két botkormánnyal. Szimulátorban vezethető a 203-as kereten át, éles módban a Futaba vezet.
+- **Szimulátor:** a firmware 60%-os plafonját és a tolatás előtti 2 s szünetet is követi, és áram-, hő- és toronyszögadatot ad.
+- **Végsebesség legfeljebb 60%** (volt 100%): a firmware sem enged többet, a mentett nagyobb értékek is 60%-ra csökkennek.
+- **Telepítés, Szerviz fül:** ide került a szervoteszter, a próbák, a hibaszimuláció, a kapcsolási rajz és az eseménynapló.
+- **Eltávolítva:** a régi Áttekintés és Irányítás teszt képernyő, a felülnézeti tankrajz és a három `e100_*.jpg`.
+- **CI:** képernyőteszt emulált telefonon, valódi képernyőképekkel.
 - **VÉSZSTOP visszaigazolás (app):** az app a parancsot a telemetria `E:1` mezőjéig ismétli, a fejléc jelzi, ha nincs visszaigazolás, és a vezérlő saját Fail-Safe állapota is megjelenik.
 - **Direct Drive (app):** a `Pre-Flight` a tartott gázt ismételve küldi, így a vezérlő leállhat, ha elmarad a parancs.
 - **AVR firmware (félkész, nem kiadott):** lásd [firmware/README.md](firmware/README.md).

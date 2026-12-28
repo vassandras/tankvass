@@ -95,6 +95,11 @@ A lezárt kiadások története a [CHANGELOG.md](file:///e:/Dev/AppVass/CHANGELO
 - `[~]` **`D19` — ESP32 saját hanggal (`2026-12-28`, felhasználói döntés):** Az eredeti ESP32 (WROOM-32) kiváltja az Arduinót, a HC-05-öt és a Benedinit. Az Arduinóra, HC-05-re és Benedinire vonatkozó korábbi pontokat ez felülírja.
   - `[x]` Firmware alapjai (`firmware/tankvass_esp32`): RC, ESC, Bluetooth, biztonsági leállítás; PC-s tesztek és fordítás zöld.
   - `[ ]` Padteszt valódi hardveren, fordulat- és helyzetszenzorok, saját hang, app igazítása.
+- `[~]` **`D20` — Elfogadott látványterv (`2026-12-28`, felhasználói döntés):** robbantott, forgatható E-100 a főoldalon és ugyanaz a tank vezethető a fekvő Vezérlés képernyőn. A `D9`, `D10`, `D12` és `D15` elrendezését ez felülírja.
+  - `[x]` 1. csomag: új kinézet, főoldal, Vezérlés (csak szimulátorban vezethető), Szerviz fül, 60%-os végsebesség-határ.
+  - `[ ]` Kábelezési képernyő a robbantott ábráról nyitva, induló ellenőrzőlistával; a régi Arduinós rajz kiváltása (külön jóváhagyással).
+  - `[ ]` Hang, Beállítások és Telepítés képernyő az elfogadott terv szerint.
+  - `[ ]` Éles vezetés telefonról (külön jóváhagyással).
 
 ---
 
@@ -103,6 +108,6 @@ A lezárt kiadások története a [CHANGELOG.md](file:///e:/Dev/AppVass/CHANGELO
 - `[-]` **Helyi szintetizált hang (WebAudio-szerű hanggenerálás Androidon):** Helyette haptikus + vizuális/UART visszajelzés készül, így tisztább és nem zavarja a fizikai Benedini TBS5 II hangját.
 
 - `[-]` **Lámpavezérlés (`TBS5 II Socket #6`):** A `v6.docx` alapján a Maus „145” nem tartalmaz világítási funkciót (`#2 Switching Outputs = 1 Nincs`), így a UI-ban és a firmware-ben sem jelenik meg lámpavezérlő.
-- `[-]` **WebView / Capacitor csomagolás:** A `v2.html` közvetlen becsomagolása helyett natív Kotlin/Compose készül a megbízható Bluetooth Classic SPP és Android életciklus-védelem miatt.
+- `[-]` **WebView / Capacitor csomagolás:** (Kivétel: a térbeli E-100 megjelenítése, `D20`; vezérlőparancs azon sem megy át.) A `v2.html` közvetlen becsomagolása helyett natív Kotlin/Compose készül a megbízható Bluetooth Classic SPP és Android életciklus-védelem miatt.
 - `[-]` **`6,0 V` BEC és `6S LiPo` támogatás:** A TBS5 II és R617FS (`max. 5,0 V`), valamint a `2200 µF / 25 V` puffer (`max. 17,5 V`) miatt hardveresen tiltva.
 - `[-]` **Felhőszinkron / külső telemetria:** Az alkalmazás 100%-ban offline műhely- és terepi eszköz.
