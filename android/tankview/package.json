@@ -1,0 +1,13 @@
+{
+  "name": "tankview",
+  "private": true,
+  "description": "Az app terbeli E-100 modellje. Epites: npm ci && npm run build",
+  "type": "module",
+  "scripts": {
+    "build": "esbuild tank.js --bundle --minify --format=iife --global-name=TankView --outfile=../app/src/main/assets/tank/tankview.js"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.0",
+    "three": "0.170.0"
+  }
+}

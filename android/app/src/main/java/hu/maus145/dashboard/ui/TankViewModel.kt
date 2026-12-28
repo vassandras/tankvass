@@ -16,8 +16,8 @@ import hu.maus145.dashboard.domain.EstopSync
 import hu.maus145.dashboard.domain.VminAlarmLevel
 import hu.maus145.dashboard.firmware.Stk500v1Flasher
 import hu.maus145.dashboard.firmware.UsbSerialDeviceInfo
-import hu.maus145.dashboard.protocol.BenediniAction
-import hu.maus145.dashboard.protocol.BenediniFrame
+import hu.maus145.dashboard.protocol.SoundAction
+import hu.maus145.dashboard.protocol.SoundFrame
 import hu.maus145.dashboard.protocol.DirectDriveFrame
 import hu.maus145.dashboard.protocol.Ek2Mode
 import hu.maus145.dashboard.protocol.Ek2Target
@@ -141,7 +141,7 @@ class TankViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 if (!startupAutoConnectAttempted) {
                     startupAutoConnectAttempted = true
-                    val savedAddr = persisted.lastHc05Address
+                    val savedAddr = persisted.lastTankAddress
                     if (!savedAddr.isNullOrBlank()) {
                         tryAutoConnectSavedHc05(savedAddr)
                     }
@@ -155,7 +155,7 @@ class TankViewModel(application: Application) : AndroidViewModel(application) {
             val res = bluetoothTransport.connect(address)
             if (res.isSuccess) {
                 simulatorTransport.disconnect()
-                _uiState.update { it.copy(transportMode = TransportMode.HC05_LIVE, isEstopActive = false) }
+                _uiState.update { it.copy(transportMode = TransportMode.LIVE, isEstopActive = false) }
                 bindTransport(bluetoothTransport)
                 addEvent("HC-05", LogLevel.OK, "Automatikusan kapcsolódva a mentett HC-05-höz ($address).")
                 sendTuningImmediate(_uiState.value.settings.activeTuning)
@@ -276,14 +276,14 @@ class TankViewModel(application: Application) : AndroidViewModel(application) {
             .onFailure { err -> addEvent("HC-05", LogLevel.WARN, err.message ?: "Bluetooth nem elérhető") }
     }
 
-    fun connectHc05(address: String) {
+    fun connectTank(address: String) {
         viewModelScope.launch {
-            if (_uiState.value.transportMode != TransportMode.HC05_LIVE) {
-                switchTransportMode(TransportMode.HC05_LIVE)
+            if (_uiState.value.transportMode != TransportMode.LIVE) {
+                switchTransportMode(TransportMode.LIVE)
             }
             bluetoothTransport.connect(address)
                 .onSuccess {
-                    repository.saveLastHc05Address(address)
+                    repository.saveLastTankAddress(address)
                     addEvent("HC-05", LogLevel.OK, "Kapcsolódva: $address (9600 bps, 8N1)")
                     sendTuningImmediate(_uiState.value.settings.activeTuning)
                     startHeartbeatLoop()
@@ -295,7 +295,7 @@ class TankViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun disconnectHc05() {
+    fun disconnectTank() {
         viewModelScope.launch {
             heartbeatJob?.cancel()
             bluetoothTransport.disconnect()
@@ -306,7 +306,7 @@ class TankViewModel(application: Application) : AndroidViewModel(application) {
     private fun startHeartbeatLoop() {
         heartbeatJob?.cancel()
         heartbeatJob = viewModelScope.launch {
-            while (isActive && _uiState.value.transportMode == TransportMode.HC05_LIVE) {
+            while (isActive && _uiState.value.transportMode == TransportMode.LIVE) {
                 delay(250L)
                 if (_uiState.value.health.status == ConnectionStatus.CONNECTED) {
                     activeTransport.sendFrame(MausProtocol.encodeSystem(SystemCommand.HEARTBEAT))
@@ -319,7 +319,7 @@ class TankViewModel(application: Application) : AndroidViewModel(application) {
         estopSyncJob?.cancel()
         estopSync.reset()
         estopSyncJob = viewModelScope.launch {
-            while (isActive && _uiState.value.transportMode == TransportMode.HC05_LIVE) {
+            while (isActive && _uiState.value.transportMode == TransportMode.LIVE) {
                 delay(EstopSync.TICK_MS)
                 if (bluetoothTransport.health.value.status != ConnectionStatus.CONNECTED) continue
                 val controllerActive = bluetoothTransport.telemetry.value.estopActive
@@ -476,7 +476,7 @@ class TankViewModel(application: Application) : AndroidViewModel(application) {
         }.coerceIn(140, 160) // R02 szigorú 1400-1600 us védelem
         _uiState.update { it.copy(d9Us = pulseX10 * 10) }
         val mode = if (direction == 0) Ek2Mode.OFF else Ek2Mode.MANUAL
-        sendFrame(MausProtocol.encodeEk2Tester(Ek2TesterFrame(mode, Ek2Target.D9_TURRET_SPINDLE, pulseX10)))
+        sendFrame(MausProtocol.encodeEk2Tester(Ek2TesterFrame(mode, Ek2Target.D9_TURRET, pulseX10)))
     }
 
     fun simulateFailSafe() {
@@ -494,15 +494,15 @@ class TankViewModel(application: Application) : AndroidViewModel(application) {
                 simAudio.playCannonBoom()
             }
         }
-        sendFrame(MausProtocol.encodeBenedini(BenediniFrame(pos, BenediniAction.TRIGGER)))
+        sendFrame(MausProtocol.encodeSound(SoundFrame(pos, SoundAction.TRIGGER)))
         addEvent("TBS5 II", LogLevel.INFO, "Gyors hangtrigger: Pos $pos")
     }
 
     fun setMgHold(active: Boolean) {
         if (_uiState.value.isEstopActive && active) return
         _uiState.update { it.copy(isMgFiring = active) }
-        val action = if (active) BenediniAction.HOLD_START else BenediniAction.STOP_RELEASE
-        sendFrame(MausProtocol.encodeBenedini(BenediniFrame(5, action)))
+        val action = if (active) SoundAction.HOLD_START else SoundAction.STOP_RELEASE
+        sendFrame(MausProtocol.encodeSound(SoundFrame(5, action)))
         if (active && _uiState.value.transportMode == TransportMode.SIMULATOR && !_uiState.value.isSimAudioMuted) {
             simAudio.playMgBurst()
         }
@@ -520,16 +520,16 @@ class TankViewModel(application: Application) : AndroidViewModel(application) {
             val mode = _uiState.value.settings.turretHomeMode
             if (mode == TurretHomeMode.SERVO_1500) {
                 _uiState.update { it.copy(d9Us = 1500, turretEstimatedDeg = 0f, smartStatusText = "Torony Home: Szervó 1500 µs") }
-                sendFrame(MausProtocol.encodeEk2Tester(Ek2TesterFrame(Ek2Mode.NEUTRAL, Ek2Target.D9_TURRET_SPINDLE, 150)))
+                sendFrame(MausProtocol.encodeEk2Tester(Ek2TesterFrame(Ek2Mode.NEUTRAL, Ek2Target.D9_TURRET, 150)))
             } else {
                 _uiState.update { it.copy(smartStatusText = "Torony Home → 0°…") }
                 val startDeg = _uiState.value.turretEstimatedDeg
                 val pulseX10 = if (startDeg > 0f) 145 else if (startDeg < 0f) 155 else 150
                 _uiState.update { it.copy(d9Us = pulseX10 * 10) }
-                sendFrame(MausProtocol.encodeEk2Tester(Ek2TesterFrame(Ek2Mode.MANUAL, Ek2Target.D9_TURRET_SPINDLE, pulseX10)))
+                sendFrame(MausProtocol.encodeEk2Tester(Ek2TesterFrame(Ek2Mode.MANUAL, Ek2Target.D9_TURRET, pulseX10)))
                 delay(700L)
                 _uiState.update { it.copy(d9Us = 1500, turretEstimatedDeg = 0f, smartStatusText = "Torony Home: 0° kész") }
-                sendFrame(MausProtocol.encodeEk2Tester(Ek2TesterFrame(Ek2Mode.OFF, Ek2Target.D9_TURRET_SPINDLE, 150)))
+                sendFrame(MausProtocol.encodeEk2Tester(Ek2TesterFrame(Ek2Mode.OFF, Ek2Target.D9_TURRET, 150)))
             }
             addEvent("OKOS", LogLevel.OK, "Torony Home végrehajtva (${mode.displayName}).")
         }
@@ -541,7 +541,7 @@ class TankViewModel(application: Application) : AndroidViewModel(application) {
             stopAllSmartRoutines(sendNeutral = true)
             return
         }
-        val isLive = _uiState.value.transportMode == TransportMode.HC05_LIVE
+        val isLive = _uiState.value.transportMode == TransportMode.LIVE
         if (isLive && !elevatedTracksConfirmed) {
             addEvent("BIZTONSÁG", LogLevel.WARN, "Éles Auto menet megtagadva emelt-lánctalpas megerősítés nélkül.")
             return
@@ -589,7 +589,7 @@ class TankViewModel(application: Application) : AndroidViewModel(application) {
 
     fun startPreFlightCheck(elevatedTracksConfirmed: Boolean) {
         if (_uiState.value.isEstopActive) return
-        val isLive = _uiState.value.transportMode == TransportMode.HC05_LIVE
+        val isLive = _uiState.value.transportMode == TransportMode.LIVE
         if (isLive && !elevatedTracksConfirmed) return
 
         stopAllSmartRoutines(sendNeutral = false)
@@ -669,7 +669,7 @@ class TankViewModel(application: Application) : AndroidViewModel(application) {
     fun setEk2Mode(mode: Ek2Mode) {
         if (_uiState.value.isEstopActive && mode != Ek2Mode.OFF) return
         val s = _uiState.value
-        val isD9 = s.ek2Target == Ek2Target.D9_TURRET_SPINDLE
+        val isD9 = s.ek2Target == Ek2Target.D9_TURRET
         val safeMode = if (isD9 && s.d9SafeClamp && mode == Ek2Mode.TO_SWEEP) Ek2Mode.NEUTRAL else mode
         val nextPulse = if (safeMode == Ek2Mode.NEUTRAL || safeMode == Ek2Mode.OFF) 150 else s.ek2PulseX10Us
         val frame = Ek2TesterFrame(safeMode, s.ek2Target, nextPulse, s.ek2SweepSpeed)
@@ -685,8 +685,8 @@ class TankViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun setEk2Target(target: Ek2Target) {
-        val resetPulse = if (target == Ek2Target.D9_TURRET_SPINDLE) 150 else _uiState.value.ek2PulseX10Us
-        val nextMode = if (target == Ek2Target.D9_TURRET_SPINDLE && _uiState.value.d9SafeClamp && _uiState.value.ek2Mode == Ek2Mode.TO_SWEEP) {
+        val resetPulse = if (target == Ek2Target.D9_TURRET) 150 else _uiState.value.ek2PulseX10Us
+        val nextMode = if (target == Ek2Target.D9_TURRET && _uiState.value.d9SafeClamp && _uiState.value.ek2Mode == Ek2Mode.TO_SWEEP) {
             Ek2Mode.NEUTRAL
         } else _uiState.value.ek2Mode
         val frame = Ek2TesterFrame(nextMode, target, resetPulse, _uiState.value.ek2SweepSpeed)
@@ -695,7 +695,7 @@ class TankViewModel(application: Application) : AndroidViewModel(application) {
                 ek2Target = target,
                 ek2Mode = nextMode,
                 ek2PulseX10Us = resetPulse,
-                d9Us = if (target == Ek2Target.D9_TURRET_SPINDLE) 1500 else it.d9Us
+                d9Us = if (target == Ek2Target.D9_TURRET) 1500 else it.d9Us
             )
         }
         sendFrame(MausProtocol.encodeEk2Tester(frame, _uiState.value.d9SafeClamp))
@@ -704,7 +704,7 @@ class TankViewModel(application: Application) : AndroidViewModel(application) {
     fun setEk2PulseX10(pulseX10Us: Int) {
         if (_uiState.value.isEstopActive) return
         val s = _uiState.value
-        val isD9 = s.ek2Target == Ek2Target.D9_TURRET_SPINDLE
+        val isD9 = s.ek2Target == Ek2Target.D9_TURRET
         val clamped = if (isD9 && s.d9SafeClamp) pulseX10Us.coerceIn(140, 160) else pulseX10Us.coerceIn(80, 220)
         val nextMode = if (s.ek2Mode == Ek2Mode.OFF || s.ek2Mode == Ek2Mode.NEUTRAL) Ek2Mode.MANUAL else s.ek2Mode
         val frame = Ek2TesterFrame(nextMode, s.ek2Target, clamped, s.ek2SweepSpeed)
@@ -729,10 +729,10 @@ class TankViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setD9SafeClamp(enabled: Boolean) {
         val s = _uiState.value
-        val clampedPulse = if (enabled && s.ek2Target == Ek2Target.D9_TURRET_SPINDLE) {
+        val clampedPulse = if (enabled && s.ek2Target == Ek2Target.D9_TURRET) {
             s.ek2PulseX10Us.coerceIn(140, 160)
         } else s.ek2PulseX10Us
-        val safeMode = if (enabled && s.ek2Target == Ek2Target.D9_TURRET_SPINDLE && s.ek2Mode == Ek2Mode.TO_SWEEP) {
+        val safeMode = if (enabled && s.ek2Target == Ek2Target.D9_TURRET && s.ek2Mode == Ek2Mode.TO_SWEEP) {
             Ek2Mode.NEUTRAL
         } else s.ek2Mode
         _uiState.update {
@@ -740,7 +740,7 @@ class TankViewModel(application: Application) : AndroidViewModel(application) {
                 d9SafeClamp = enabled,
                 ek2Mode = safeMode,
                 ek2PulseX10Us = clampedPulse,
-                d9Us = if (s.ek2Target == Ek2Target.D9_TURRET_SPINDLE) clampedPulse * 10 else it.d9Us
+                d9Us = if (s.ek2Target == Ek2Target.D9_TURRET) clampedPulse * 10 else it.d9Us
             )
         }
         if (s.ek2Mode != Ek2Mode.OFF) {
@@ -757,7 +757,7 @@ class TankViewModel(application: Application) : AndroidViewModel(application) {
                 simAudio.playCannonBoom()
             }
         }
-        sendFrame(MausProtocol.encodeBenedini(BenediniFrame(pos, BenediniAction.TRIGGER)))
+        sendFrame(MausProtocol.encodeSound(SoundFrame(pos, SoundAction.TRIGGER)))
         addEvent("TBS5 II", LogLevel.INFO, "Encoder Pos $pos Trigger küldve")
     }
 
@@ -769,8 +769,8 @@ class TankViewModel(application: Application) : AndroidViewModel(application) {
                 isMgFiring = if (pos == 5) active else it.isMgFiring
             )
         }
-        val action = if (active) BenediniAction.HOLD_START else BenediniAction.STOP_RELEASE
-        sendFrame(MausProtocol.encodeBenedini(BenediniFrame(pos, action)))
+        val action = if (active) SoundAction.HOLD_START else SoundAction.STOP_RELEASE
+        sendFrame(MausProtocol.encodeSound(SoundFrame(pos, action)))
         if (active && pos == 5 && _uiState.value.transportMode == TransportMode.SIMULATOR && !_uiState.value.isSimAudioMuted) {
             simAudio.playMgBurst()
         }
@@ -782,28 +782,28 @@ class TankViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun sendTeachNeutral() {
-        sendFrame(MausProtocol.encodeBenedini(BenediniFrame(1, BenediniAction.TEACH_NEUTRAL)))
+        sendFrame(MausProtocol.encodeSound(SoundFrame(1, SoundAction.TEACH_NEUTRAL)))
         addEvent("BETANÍTÁS", LogLevel.INFO, "Teach 1. lépés: Semleges (1500 µs) parancs elküldve.")
     }
 
     fun sendTeachNextStep(pos: Int) {
-        sendFrame(MausProtocol.encodeBenedini(BenediniFrame(pos, BenediniAction.TEACH_NEXT_STEP)))
+        sendFrame(MausProtocol.encodeSound(SoundFrame(pos, SoundAction.TEACH_NEXT_STEP)))
         addEvent("BETANÍTÁS", LogLevel.OK, "Teach lépés rögzítve (Pos $pos).")
     }
 
     fun sendTeachSkipSound(pos: Int) {
-        sendFrame(MausProtocol.encodeBenedini(BenediniFrame(pos, BenediniAction.TEACH_SKIP_SOUND)))
+        sendFrame(MausProtocol.encodeSound(SoundFrame(pos, SoundAction.TEACH_SKIP_SOUND)))
         addEvent("BETANÍTÁS", LogLevel.WARN, "Teach hang kihagyva (Pos $pos).")
     }
 
     fun sendTeachReadjustment() {
-        sendFrame(MausProtocol.encodeBenedini(BenediniFrame(1, BenediniAction.READJUSTMENT)))
+        sendFrame(MausProtocol.encodeSound(SoundFrame(1, SoundAction.READJUSTMENT)))
         addEvent("BETANÍTÁS", LogLevel.INFO, "Újraszinkronizálás (Readjustment, 1500 µs) elküldve.")
     }
 
     fun sendBenediniProgPulseD12() {
         if (_uiState.value.isEstopActive) return
-        sendFrame(MausProtocol.encodeBenedini(BenediniFrame(1, BenediniAction.PROG_PULSE_D12)))
+        sendFrame(MausProtocol.encodeSound(SoundFrame(1, SoundAction.PROG_PULSE_D12)))
         addEvent("BETANÍTÁS", LogLevel.INFO, "TBS5 II Prog gomb impulzus (D12, 250 ms) elküldve.")
     }
 

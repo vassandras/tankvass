@@ -9,3 +9,6 @@ local.properties
 *.keystore
 keystore.properties
 .DS_Store
+node_modules/
+# A CI a frissen fordított ESP32-firmware-t teszi ide
+android/app/src/main/assets/firmware/

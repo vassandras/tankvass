@@ -78,8 +78,8 @@ class MainActivity : ComponentActivity() {
                         }
                     },
                     onRefreshPairedDevices = viewModel::refreshPairedDevices,
-                    onConnectHc05 = viewModel::connectHc05,
-                    onDisconnectHc05 = viewModel::disconnectHc05,
+                    onConnectHc05 = viewModel::connectTank,
+                    onDisconnectTank = viewModel::disconnectTank,
                     onSwitchToSimulator = { viewModel.switchTransportMode(TransportMode.SIMULATOR) },
                     onToggleTheme = viewModel::toggleTheme,
                     onTriggerEstop = viewModel::triggerEstop,

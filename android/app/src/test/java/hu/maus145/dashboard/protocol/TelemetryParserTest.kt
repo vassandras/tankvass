@@ -22,7 +22,7 @@ class TelemetryParserTest {
         assertEquals(12.4f, snap.vbatVolts, 0.01f)
         assertEquals(11.8f, snap.vminVolts, 0.01f)
         assertEquals(25, snap.slewRatePct)
-        assertEquals(3, snap.benediniPos)
+        assertEquals(3, snap.soundPos)
         assertEquals(1, snap.failSafeCount)
         assertNull(snap.logicVolts)
     }

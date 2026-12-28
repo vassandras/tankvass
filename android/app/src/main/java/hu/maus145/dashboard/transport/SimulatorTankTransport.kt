@@ -2,10 +2,12 @@ package hu.maus145.dashboard.transport
 
 import hu.maus145.dashboard.domain.BatteryChemistry
 import hu.maus145.dashboard.domain.TankMixer
+import hu.maus145.dashboard.domain.TrackRamp
 import hu.maus145.dashboard.protocol.AuxCh3Mode
 import hu.maus145.dashboard.protocol.AuxCh4Mode
 import hu.maus145.dashboard.protocol.MixMode
 import hu.maus145.dashboard.protocol.ProtocolConstants
+import hu.maus145.dashboard.protocol.StopReason
 import hu.maus145.dashboard.protocol.SystemCommand
 import hu.maus145.dashboard.protocol.TelemetrySnapshot
 import hu.maus145.dashboard.protocol.TuningFrame
@@ -47,7 +49,7 @@ class SimulatorTankTransport(
     override val telemetry: StateFlow<TelemetrySnapshot> = _telemetry.asStateFlow()
 
     private val _uartLog = MutableStateFlow<List<String>>(
-        listOf("SIM: 60 FPS fizikai szimulátor aktív (9600 bps emuláció)")
+        listOf("SIM: 60 FPS fizikai szimulátor aktív ")
     )
     override val uartLog: StateFlow<List<String>> = _uartLog.asStateFlow()
 
@@ -55,16 +57,20 @@ class SimulatorTankTransport(
     private var estopActive = false
     private var ch1Us = 1500
     private var ch2Us = 1500
-    private var d6Us = 1500
-    private var d7Us = 1500
+    private val left = TrackRamp()
+    private val right = TrackRamp()
     private var d9Us = 1500
+    private var turretDeg = 0f
+    private var gunDeg = 0f
+    private var gunInput = 0f
+    private var turretHoming = false
     private var testerActive = false
     private var testerTarget = 0
     private var testerUs = 1500
     private var directDriveActive = false
     private var directD6Us = 1500
     private var directD7Us = 1500
-    private var benediniPos = 1
+    private var soundPos = 1
     private var failSafeCount = 0
     private var battery = BatteryChemistry.LIPO_2S
     private var vminVolts = 11.8f * voltageScale
@@ -113,8 +119,7 @@ class SimulatorTankTransport(
         failSafeCount += 1
         ch1Us = 1500
         ch2Us = 1500
-        d6Us = 1500
-        d7Us = 1500
+        stopTracks()
         directDriveActive = false
         testerActive = false
         _telemetry.update {
@@ -128,9 +133,7 @@ class SimulatorTankTransport(
     fun setCh3KillSwitch(active: Boolean) {
         ch3KillSwitch = active
         if (active) {
-            d6Us = 1500
-            d7Us = 1500
-            d9Us = 1500
+            stopTracks()
             appendLog("SIM CH3: Futaba Kill Switch AKTÍV (<1200 µs)")
         } else {
             appendLog("SIM CH3: Futaba Kill Switch feloldva (1500 µs)")
@@ -151,9 +154,9 @@ class SimulatorTankTransport(
             estopActive || ch3KillSwitch -> 1500 to 1500
             directDriveActive -> directD6Us to directD7Us
             testerActive && (testerTarget == 0 || testerTarget == 1 || testerTarget == 2) -> {
-                val left = if (testerTarget == 0 || testerTarget == 1) testerUs else 1500
-                val right = if (testerTarget == 0 || testerTarget == 2) testerUs else 1500
-                left to right
+                val l = if (testerTarget == 0 || testerTarget == 1) testerUs else 1500
+                val r = if (testerTarget == 0 || testerTarget == 2) testerUs else 1500
+                l to r
             }
             else -> {
                 val out = TankMixer.computeTargetEscOutputs(ch1Us, ch2Us, tuning, estopActive)
@@ -161,8 +164,9 @@ class SimulatorTankTransport(
             }
         }
 
-        d6Us = TankMixer.stepSlewRate(d6Us, targetD6, tuning.slewRatePct, dtSeconds)
-        d7Us = TankMixer.stepSlewRate(d7Us, targetD7, tuning.slewRatePct, dtSeconds)
+        val d6Us = left.step(targetD6, tuning.slewRatePct, dtSeconds)
+        val d7Us = right.step(targetD7, tuning.slewRatePct, dtSeconds)
+        stepTurret(dtSeconds)
 
         val load = (abs(d6Us - 1500) + abs(d7Us - 1500)) / 1000f
         val vbat = (12.4f - load * 1.4f - if (tuning.slewRatePct > 75 && load > 0.6f) 1.6f else 0f) * voltageScale
@@ -181,13 +185,48 @@ class SimulatorTankTransport(
             vbatVolts = vbat,
             vminVolts = vminVolts,
             slewRatePct = tuning.slewRatePct,
-            benediniPos = benediniPos,
+            soundPos = soundPos,
             failSafeCount = failSafeCount,
             logicVolts = if (logicBatteryLow) 9.2f else 11.9f,
             mcuTempC = 32 + (load * 4f).toInt(),
             rxHz = 50,
-            estopActive = estopActive
+            estopActive = estopActive,
+            stopReason = if (estopActive) StopReason.APP else null,
+            leftAmps = abs(d6Us - 1500) * 0.06f,
+            rightAmps = abs(d7Us - 1500) * 0.06f,
+            driveTempC = 31f + load * 10f,
+            turretDeg = turretDeg,
+            gunDeg = gunDeg
         )
+    }
+
+    private fun stepTurret(dtSeconds: Float) {
+        if (estopActive || ch3KillSwitch) return
+        gunDeg = (gunDeg + gunInput * 12f * dtSeconds).coerceIn(-5f, 15f)
+        if (d9Us != 1500) turretHoming = false
+        val step = if (turretHoming) {
+            (-turretDeg).coerceIn(-60f * dtSeconds, 60f * dtSeconds)
+        } else {
+            (d9Us - 1500) / 100f * 50f * dtSeconds
+        }
+        turretDeg = (turretDeg + step + 540f).mod(360f) - 180f
+        if (turretDeg == 0f) turretHoming = false
+    }
+
+    private fun stopTracks() {
+        left.stop()
+        right.stop()
+        d9Us = 1500
+        gunInput = 0f
+        turretHoming = false
+    }
+
+    fun setGunInput(value: Float) {
+        gunInput = value.coerceIn(-1f, 1f)
+    }
+
+    fun centerTurret() {
+        turretHoming = !estopActive
     }
 
     override suspend fun connect(deviceAddress: String?): Result<Unit> {
@@ -207,8 +246,8 @@ class SimulatorTankTransport(
         when {
             frame.size == 10 && b1 < 200 -> decodeAndApplyTuning(frame)
             frame.size == 7 && b1 == ProtocolConstants.CMD_TESTER_ID -> decodeTester(frame)
-            frame.size == 5 && b1 == ProtocolConstants.CMD_BENEDINI_ID -> {
-                benediniPos = (frame[2].toInt() and 0xFF).coerceIn(1, 12)
+            frame.size == 5 && b1 == ProtocolConstants.CMD_SOUND_ID -> {
+                soundPos = (frame[2].toInt() and 0xFF).coerceIn(1, 12)
             }
             frame.size == 4 && b1 == ProtocolConstants.CMD_SYSTEM_ID -> {
                 when (frame[2].toInt() and 0xFF) {
@@ -216,15 +255,15 @@ class SimulatorTankTransport(
                         estopActive = true
                         testerActive = false
                         directDriveActive = false
-                        d6Us = 1500
-                        d7Us = 1500
-                        d9Us = 1500
+                        stopTracks()
                     }
                     SystemCommand.RELEASE_ESTOP.code -> estopActive = false
                     SystemCommand.RESET_VMIN.code -> vminVolts = _telemetry.value.vbatVolts
                 }
             }
             frame.size == 6 && b1 == ProtocolConstants.CMD_DIRECT_DRIVE_ID -> {
+                if (estopActive) return Result.success(Unit)
+                testerActive = false
                 directDriveActive = true
                 directD6Us = (frame[2].toInt() and 0xFF) * 10
                 directD7Us = (frame[3].toInt() and 0xFF) * 10
@@ -255,7 +294,7 @@ class SimulatorTankTransport(
             mixRatioPct = frame[6].toInt() and 0xFF,
             slewRatePct = frame[7].toInt() and 0xFF,
             auxCh3 = if ((aux and 0x0F) == 1) AuxCh3Mode.FAILSAFE_ARM else AuxCh3Mode.KILL_SWITCH,
-            auxCh4 = if (((aux ushr 4) and 0x0F) == 1) AuxCh4Mode.TURRET_SPINDLE_D9 else AuxCh4Mode.TBS5_SOUND_TRIGGER
+            auxCh4 = if (((aux ushr 4) and 0x0F) == 1) AuxCh4Mode.TURRET else AuxCh4Mode.NONE
         )
     }
 
@@ -268,6 +307,7 @@ class SimulatorTankTransport(
             d9Us = testerUs
         } else if (!testerActive) {
             directDriveActive = false
+            d9Us = 1500
         }
     }
 

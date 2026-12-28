@@ -56,7 +56,7 @@ fun MausAppShell(
     onRequestBluetoothPermissions: () -> Unit,
     onRefreshPairedDevices: () -> Unit,
     onConnectHc05: (String) -> Unit,
-    onDisconnectHc05: () -> Unit,
+    onDisconnectTank: () -> Unit,
     onSwitchToSimulator: () -> Unit,
     onToggleTheme: () -> Unit,
     onTriggerEstop: () -> Unit,
@@ -119,7 +119,7 @@ fun MausAppShell(
                 onRefreshPairedDevices()
             },
             onConnectDevice = onConnectHc05,
-            onDisconnect = onDisconnectHc05,
+            onDisconnect = onDisconnectTank,
             onSwitchToSimulator = onSwitchToSimulator,
             onDismiss = { showBluetoothDialog = false }
         )
@@ -138,7 +138,7 @@ fun MausAppShell(
         gndOk = true,
         isEstopActive = uiState.isEstopActive,
         isEstopUnconfirmed = uiState.isEstopActive &&
-            uiState.transportMode == TransportMode.HC05_LIVE &&
+            uiState.transportMode == TransportMode.LIVE &&
             uiState.telemetry.estopActive != true,
         stopReason = uiState.telemetry.stopReason,
         darkTheme = uiState.settings.darkTheme

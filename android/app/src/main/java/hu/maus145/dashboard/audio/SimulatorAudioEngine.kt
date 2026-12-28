@@ -21,6 +21,9 @@ class SimulatorAudioEngine {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val sampleRate = 22050
 
+    @Volatile
+    var volume: Float = 0.6f
+
     fun playCannonBoom() {
         scope.launch {
             val count = (sampleRate * 0.36f).toInt()
@@ -98,6 +101,7 @@ class SimulatorAudioEngine {
                 .setBufferSizeInBytes(bufBytes)
                 .build()
 
+            track.setVolume(volume)
             track.write(pcm, 0, pcm.size)
             track.play()
             Thread.sleep((pcm.size * 1000L) / sampleRate + 30L)

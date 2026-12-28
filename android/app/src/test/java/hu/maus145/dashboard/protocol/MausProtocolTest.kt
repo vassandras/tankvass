@@ -23,7 +23,7 @@ class MausProtocolTest {
                 mixRatioPct = 150,// clamp -> 100
                 slewRatePct = 0,  // clamp -> 1
                 auxCh3 = AuxCh3Mode.FAILSAFE_ARM,
-                auxCh4 = AuxCh4Mode.TURRET_SPINDLE_D9
+                auxCh4 = AuxCh4Mode.TURRET
             )
         )
 
@@ -46,7 +46,7 @@ class MausProtocolTest {
         val blockedSweep = MausProtocol.encodeEk2Tester(
             Ek2TesterFrame(
                 mode = Ek2Mode.TO_SWEEP,
-                target = Ek2Target.D9_TURRET_SPINDLE,
+                target = Ek2Target.D9_TURRET,
                 pulseX10Us = 210,
                 sweepSpeed = 80
             ),
@@ -60,7 +60,7 @@ class MausProtocolTest {
         val clampedManual = MausProtocol.encodeEk2Tester(
             Ek2TesterFrame(
                 mode = Ek2Mode.MANUAL,
-                target = Ek2Target.D9_TURRET_SPINDLE,
+                target = Ek2Target.D9_TURRET,
                 pulseX10Us = 90,
                 sweepSpeed = 50
             ),
@@ -71,9 +71,9 @@ class MausProtocolTest {
     }
 
     @Test
-    fun encodeBenedini_clampsEncoderPosition() {
-        val bytes = MausProtocol.encodeBenedini(
-            BenediniFrame(encoderPos = 99, action = BenediniAction.TRIGGER)
+    fun encodeSound_clampsEncoderPosition() {
+        val bytes = MausProtocol.encodeSound(
+            SoundFrame(encoderPos = 99, action = SoundAction.TRIGGER)
         )
         assertEquals(5, bytes.size)
         assertTrue(MausProtocol.hasValidFraming(bytes))

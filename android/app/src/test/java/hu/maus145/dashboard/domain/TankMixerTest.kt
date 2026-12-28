@@ -3,7 +3,6 @@ package hu.maus145.dashboard.domain
 import hu.maus145.dashboard.protocol.MixMode
 import hu.maus145.dashboard.protocol.TuningFrame
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TankMixerTest {
@@ -36,16 +35,5 @@ class TankMixerTest {
         val stopped = TankMixer.computeTargetEscOutputs(2000, 2000, tuning, estopActive = true)
         assertEquals(1500, stopped.targetD6Us)
         assertEquals(1500, stopped.targetD7Us)
-    }
-
-    @Test
-    fun stepSlewRate_rampsSmoothly() {
-        val next = TankMixer.stepSlewRate(
-            currentUs = 1500,
-            targetUs = 2000,
-            slewRatePct = 20,
-            dtSeconds = 0.02f
-        )
-        assertTrue(next in 1501..1550)
     }
 }

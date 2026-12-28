@@ -10,7 +10,7 @@ object ProtocolConstants {
     const val MAX_PAYLOAD_BYTE: Int = 253
 
     const val CMD_TESTER_ID: Int = 200
-    const val CMD_BENEDINI_ID: Int = 201
+    const val CMD_SOUND_ID: Int = 201
     const val CMD_SYSTEM_ID: Int = 202
     const val CMD_DIRECT_DRIVE_ID: Int = 203
 
@@ -21,7 +21,8 @@ object ProtocolConstants {
     const val DEADBAND_MIN: Int = 0
     const val DEADBAND_MAX: Int = 50
     const val MAX_SPD_MIN: Int = 20
-    const val MAX_SPD_MAX: Int = 100
+    /** A firmware kimeneti plafonja (`config.h`, OUTPUT_CEILING_PCT): e fölött az érték hatástalan lenne. */
+    const val MAX_SPD_MAX: Int = 60
     const val MIX_RATIO_MIN: Int = 20
     const val MIX_RATIO_MAX: Int = 100
     const val SLEW_RATE_MIN: Int = 1
@@ -52,8 +53,8 @@ enum class AuxCh3Mode(val nibble: Int) {
 }
 
 enum class AuxCh4Mode(val nibble: Int) {
-    TBS5_SOUND_TRIGGER(0),
-    TURRET_SPINDLE_D9(1)
+    NONE(0),
+    TURRET(1)
 }
 
 enum class Ek2Mode(val code: Int) {
@@ -67,19 +68,14 @@ enum class Ek2Target(val code: Int) {
     ALL(0),
     D6_LEFT_ESC(1),
     D7_RIGHT_ESC(2),
-    D8_TBS5(3),
-    D9_TURRET_SPINDLE(4)
+    D8_SOUND(3),
+    D9_TURRET(4)
 }
 
-enum class BenediniAction(val code: Int) {
+enum class SoundAction(val code: Int) {
     STOP_RELEASE(0),
     TRIGGER(1),
-    HOLD_START(2),
-    TEACH_NEUTRAL(10),
-    TEACH_NEXT_STEP(11),
-    TEACH_SKIP_SOUND(12),
-    READJUSTMENT(13),
-    PROG_PULSE_D12(14)
+    HOLD_START(2)
 }
 
 enum class SystemCommand(val code: Int) {
@@ -102,7 +98,7 @@ data class TuningFrame(
     val mixRatioPct: Int = 65,
     val slewRatePct: Int = 25,
     val auxCh3: AuxCh3Mode = AuxCh3Mode.KILL_SWITCH,
-    val auxCh4: AuxCh4Mode = AuxCh4Mode.TBS5_SOUND_TRIGGER
+    val auxCh4: AuxCh4Mode = AuxCh4Mode.NONE
 )
 
 data class Ek2TesterFrame(
@@ -112,9 +108,9 @@ data class Ek2TesterFrame(
     val sweepSpeed: Int = 40
 )
 
-data class BenediniFrame(
+data class SoundFrame(
     val encoderPos: Int,
-    val action: BenediniAction
+    val action: SoundAction
 )
 
 data class DirectDriveFrame(
@@ -133,7 +129,7 @@ data class TelemetrySnapshot(
     val vbatVolts: Float,
     val vminVolts: Float,
     val slewRatePct: Int,
-    val benediniPos: Int,
+    val soundPos: Int,
     val failSafeCount: Int,
     /** Külön 3S vezérlőakku; `null`, ha nincs mérés. */
     val logicVolts: Float? = null,
@@ -145,7 +141,10 @@ data class TelemetrySnapshot(
     /** Oldalankénti áram és a legmelegebb hajtásszenzor; `null`, ha nincs mérés. */
     val leftAmps: Float? = null,
     val rightAmps: Float? = null,
-    val driveTempC: Float? = null
+    val driveTempC: Float? = null,
+    /** Torony- és lövegszög; `null`, amíg nincs pozíciószenzor. */
+    val turretDeg: Float? = null,
+    val gunDeg: Float? = null
 )
 
 /** A firmware `F:` mezője (`control.h`, StopReason). */

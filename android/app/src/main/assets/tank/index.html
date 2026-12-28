@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>html,body{margin:0;height:100%;overflow:hidden;background:transparent}canvas{display:block;width:100%;height:100%}</style>
+</head>
+<body>
+<canvas id="tank"></canvas>
+<script src="tankview.js"></script>
+<script>
+// Az app (TankScene.kt) a "view" metódusait hívja; vissza csak a Host felületen szól.
+var view = null;
+try {
+  var canvas = document.getElementById('tank');
+  canvas.addEventListener('webglcontextlost', function () { Host.onFailed('elveszett a WebGL-kapcsolat'); });
+  view = location.hash === '#drive'
+    ? TankView.createDrive(canvas, { onHeading: function (deg) { Host.onHeading(deg); } })
+    : TankView.createExploded(canvas, { onFrame: function (anchors) { Host.onAnchors(JSON.stringify(anchors)); } });
+  Host.onReady();
+} catch (e) {
+  Host.onFailed(String(e));
+}
+</script>
+</body>
+</html>

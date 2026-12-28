@@ -14,6 +14,7 @@ import hu.maus145.dashboard.domain.BatteryChemistry
 import hu.maus145.dashboard.protocol.AuxCh3Mode
 import hu.maus145.dashboard.protocol.AuxCh4Mode
 import hu.maus145.dashboard.protocol.MixMode
+import hu.maus145.dashboard.protocol.ProtocolConstants
 import hu.maus145.dashboard.protocol.TuningFrame
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -22,13 +23,8 @@ private val Context.mausDataStore: DataStore<Preferences> by preferencesDataStor
 
 enum class DrivingProfileId(val displayName: String) {
     INDOOR("Beltéri precíziós (35%)"),
-    OUTDOOR("Kültéri dinamikus (100%)"),
+    OUTDOOR("Kültéri dinamikus (60%)"),
     CUSTOM("Egyéni profil")
-}
-
-enum class TurretHomeMode(val displayName: String) {
-    SERVO_1500("Szervó mód (1500 µs)"),
-    TIMED_SPINDLE("Folyamatos / orsós mód (időalapú)")
 }
 
 data class PersistedAppSettings(
@@ -38,9 +34,9 @@ data class PersistedAppSettings(
     val customProfile: TuningFrame? = null,
     val batteryChemistry: BatteryChemistry = BatteryChemistry.LIPO_2S,
     val vCalFactor: Float = 1.0f,
-    val turretHomeMode: TurretHomeMode = TurretHomeMode.TIMED_SPINDLE,
-    val wiringChecklistDone: Set<String> = emptySet(),
-    val lastHc05Address: String? = null
+    val setupStepsDone: Set<String> = emptySet(),
+    val volumePct: Int = 60,
+    val lastTankAddress: String? = null
 )
 
 object ProfilePresets {
@@ -54,7 +50,7 @@ object ProfilePresets {
 
     val OUTDOOR = TuningFrame(
         mixMode = MixMode.SINGLE_STICK,
-        maxSpeedPct = 100,
+        maxSpeedPct = ProtocolConstants.MAX_SPD_MAX,
         slewRatePct = 60,
         mixRatioPct = 85,
         deadbandUs = 15
@@ -68,8 +64,8 @@ class SettingsRepository(private val context: Context) {
         val PROFILE_ID = stringPreferencesKey("active_profile_id")
         val CHEMISTRY = stringPreferencesKey("battery_chemistry")
         val VCAL_FACTOR = floatPreferencesKey("vcal_factor")
-        val TURRET_HOME_MODE = stringPreferencesKey("turret_home_mode")
-        val WIRING_DONE = stringSetPreferencesKey("wiring_checklist_done")
+        val SETUP_DONE = stringSetPreferencesKey("setup_steps_done")
+        val VOLUME = intPreferencesKey("volume_pct")
         val LAST_HC05_MAC = stringPreferencesKey("last_hc05_mac")
 
         val MIX_MODE = stringPreferencesKey("mix_mode")
@@ -112,11 +108,11 @@ class SettingsRepository(private val context: Context) {
             ch1TrimUs = p[Keys.CH1_TRIM] ?: 0,
             ch2TrimUs = p[Keys.CH2_TRIM] ?: 0,
             deadbandUs = p[Keys.DEADBAND] ?: 25,
-            maxSpeedPct = p[Keys.MAX_SPD] ?: 35,
+            maxSpeedPct = (p[Keys.MAX_SPD] ?: 35).coerceAtMost(ProtocolConstants.MAX_SPD_MAX),
             mixRatioPct = p[Keys.MIX_RATIO] ?: 65,
             slewRatePct = p[Keys.SLEW_RATE] ?: 25,
             auxCh3 = p[Keys.AUX_CH3]?.let { runCatching { AuxCh3Mode.valueOf(it) }.getOrNull() } ?: AuxCh3Mode.KILL_SWITCH,
-            auxCh4 = p[Keys.AUX_CH4]?.let { runCatching { AuxCh4Mode.valueOf(it) }.getOrNull() } ?: AuxCh4Mode.TBS5_SOUND_TRIGGER
+            auxCh4 = p[Keys.AUX_CH4]?.let { runCatching { AuxCh4Mode.valueOf(it) }.getOrNull() } ?: AuxCh4Mode.NONE
         )
 
         val customTuning = if (p[Keys.CUSTOM_SAVED] == true) {
@@ -128,11 +124,11 @@ class SettingsRepository(private val context: Context) {
                 ch1TrimUs = p[Keys.C_CH1_TRIM] ?: 0,
                 ch2TrimUs = p[Keys.C_CH2_TRIM] ?: 0,
                 deadbandUs = p[Keys.C_DEADBAND] ?: 25,
-                maxSpeedPct = p[Keys.C_MAX_SPD] ?: 35,
+                maxSpeedPct = (p[Keys.C_MAX_SPD] ?: 35).coerceAtMost(ProtocolConstants.MAX_SPD_MAX),
                 mixRatioPct = p[Keys.C_MIX_RATIO] ?: 65,
                 slewRatePct = p[Keys.C_SLEW_RATE] ?: 25,
                 auxCh3 = p[Keys.C_AUX_CH3]?.let { runCatching { AuxCh3Mode.valueOf(it) }.getOrNull() } ?: AuxCh3Mode.KILL_SWITCH,
-                auxCh4 = p[Keys.C_AUX_CH4]?.let { runCatching { AuxCh4Mode.valueOf(it) }.getOrNull() } ?: AuxCh4Mode.TBS5_SOUND_TRIGGER
+                auxCh4 = p[Keys.C_AUX_CH4]?.let { runCatching { AuxCh4Mode.valueOf(it) }.getOrNull() } ?: AuxCh4Mode.NONE
             )
         } else null
 
@@ -144,10 +140,9 @@ class SettingsRepository(private val context: Context) {
             batteryChemistry = p[Keys.CHEMISTRY]?.let { runCatching { BatteryChemistry.valueOf(it) }.getOrNull() }
                 ?: BatteryChemistry.LIPO_2S,
             vCalFactor = (p[Keys.VCAL_FACTOR] ?: 1.0f).coerceIn(0.85f, 1.15f),
-            turretHomeMode = p[Keys.TURRET_HOME_MODE]?.let { runCatching { TurretHomeMode.valueOf(it) }.getOrNull() }
-                ?: TurretHomeMode.TIMED_SPINDLE,
-            wiringChecklistDone = p[Keys.WIRING_DONE] ?: emptySet(),
-            lastHc05Address = p[Keys.LAST_HC05_MAC]
+            setupStepsDone = p[Keys.SETUP_DONE] ?: emptySet(),
+            volumePct = (p[Keys.VOLUME] ?: 60).coerceIn(0, 100),
+            lastTankAddress = p[Keys.LAST_HC05_MAC]
         )
     }
 
@@ -199,18 +194,19 @@ class SettingsRepository(private val context: Context) {
         }
     }
 
-    suspend fun saveTurretHomeMode(mode: TurretHomeMode) {
-        context.mausDataStore.edit { it[Keys.TURRET_HOME_MODE] = mode.name }
+    suspend fun completeSetupStep(stepId: String) {
+        context.mausDataStore.edit { it[Keys.SETUP_DONE] = (it[Keys.SETUP_DONE] ?: emptySet()) + stepId }
     }
 
-    suspend fun toggleWiringChecklistItem(itemId: String) {
-        context.mausDataStore.edit { prefs ->
-            val curr = prefs[Keys.WIRING_DONE] ?: emptySet()
-            prefs[Keys.WIRING_DONE] = if (itemId in curr) curr - itemId else curr + itemId
-        }
+    suspend fun restartSetup() {
+        context.mausDataStore.edit { it[Keys.SETUP_DONE] = emptySet() }
     }
 
-    suspend fun saveLastHc05Address(address: String) {
+    suspend fun saveVolume(volumePct: Int) {
+        context.mausDataStore.edit { it[Keys.VOLUME] = volumePct.coerceIn(0, 100) }
+    }
+
+    suspend fun saveLastTankAddress(address: String) {
         context.mausDataStore.edit { it[Keys.LAST_HC05_MAC] = address }
     }
 }

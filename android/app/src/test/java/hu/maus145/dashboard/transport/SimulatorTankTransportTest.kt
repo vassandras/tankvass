@@ -22,7 +22,7 @@ class SimulatorTankTransportTest {
             MausProtocol.encodeEk2Tester(
                 Ek2TesterFrame(
                     mode = Ek2Mode.MANUAL,
-                    target = Ek2Target.D9_TURRET_SPINDLE,
+                    target = Ek2Target.D9_TURRET,
                     pulseX10Us = 158
                 ),
                 d9SafeClamp = true
