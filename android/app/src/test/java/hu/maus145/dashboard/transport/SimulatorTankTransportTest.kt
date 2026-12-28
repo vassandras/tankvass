@@ -11,6 +11,7 @@ import hu.maus145.dashboard.protocol.SystemCommand
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SimulatorTankTransportTest {
@@ -46,6 +47,8 @@ class SimulatorTankTransportTest {
             sim.setBattery(battery)
             sim.stepSimulation(0.016f)
             assertEquals(battery.name, VminAlarmLevel.OK, alarm())
+            val volts = sim.telemetry.value.vbatVolts
+            assertTrue("${battery.name}: $volts V", volts in battery.warnVolts..battery.fullVolts)
 
             sim.triggerSimulatedVoltageSag()
             assertEquals(battery.name, VminAlarmLevel.CRITICAL, alarm())

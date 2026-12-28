@@ -106,18 +106,12 @@ fun TankScene(state: TankSceneState, modifier: Modifier = Modifier) {
 
     if (state.failure != null) {
         Box(modifier, contentAlignment = Alignment.Center) {
-            Text(
-                text = "A térbeli kép ezen a telefonon nem indult el (${state.failure}). A vezérlés és az adatok ettől még működnek.",
-                modifier = Modifier.padding(horizontal = 112.dp),
-                textAlign = TextAlign.Center,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            SceneMessage("A térbeli kép ezen a telefonon nem indult el (${state.failure}). A vezérlés és az adatok ettől még működnek.")
         }
         return
     }
 
-    Box(modifier) {
+    Box(modifier, contentAlignment = Alignment.Center) {
         AndroidView(
             factory = { context ->
                 WebView(context).apply {
@@ -147,7 +141,19 @@ fun TankScene(state: TankSceneState, modifier: Modifier = Modifier) {
             },
             modifier = Modifier.fillMaxSize()
         )
+        if (!state.isReady) SceneMessage("A térbeli modell betöltése…")
     }
+}
+
+@Composable
+private fun SceneMessage(text: String) {
+    Text(
+        text = text,
+        modifier = Modifier.padding(horizontal = 112.dp),
+        textAlign = TextAlign.Center,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
 }
 
 @Composable

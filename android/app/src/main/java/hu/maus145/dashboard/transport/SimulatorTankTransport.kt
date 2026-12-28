@@ -170,7 +170,6 @@ class SimulatorTankTransport(
 
         val load = (abs(d6Us - 1500) + abs(d7Us - 1500)) / 1000f
         val vbat = (12.4f - load * 1.4f - if (tuning.slewRatePct > 75 && load > 0.6f) 1.6f else 0f) * voltageScale
-            .coerceAtLeast(8.8f)
         if (vbat < vminVolts) {
             vminVolts = vbat
         }

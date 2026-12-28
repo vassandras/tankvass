@@ -2,6 +2,7 @@ package hu.maus145.dashboard
 
 import android.graphics.Bitmap
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -41,7 +42,6 @@ class AppScreensTest {
         rule.onNodeWithText("Feloldás").performClick()
 
         rule.onNodeWithContentDescription("Téma váltása").performClick()
-        Thread.sleep(1500)
         screenshot("4-fooldal-vilagos")
         rule.onNodeWithContentDescription("Téma váltása").performClick()
     }
@@ -81,6 +81,7 @@ class AppScreensTest {
     @Test
     fun otherScreensOpenFromTheBottomBar() {
         rule.onNodeWithText("Beállítások").performClick()
+        rule.onNodeWithText("Hajtás Profil").assertIsDisplayed()
         screenshot("8-beallitasok")
         rule.onNodeWithText("Hang").performClick()
         screenshot("9-hang")
@@ -95,11 +96,17 @@ class AppScreensTest {
         rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
     }
 
-    /** A térbeli modell a saját WebView-jában tölt be, ezt a Compose nem tudja kivárni. */
-    private fun waitForTankModel() = Thread.sleep(12_000)
+    /** A modell az első kirajzolt képkocka után jelentkezik késznek; az emulátor szoftveresen rajzol, ezért hosszú a határidő. */
+    private fun waitForTankModel() {
+        rule.waitUntil(120_000) {
+            rule.onAllNodesWithText("A térbeli modell betöltése…").fetchSemanticsNodes().isEmpty()
+        }
+        rule.onAllNodesWithText("A térbeli kép ezen a telefonon nem indult el", substring = true).assertCountEquals(0)
+    }
 
     private fun screenshot(name: String) {
         rule.waitForIdle()
+        Thread.sleep(1500) // A kész képkocka az emulátoron késve ér a kijelzőre
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val dir = File(instrumentation.targetContext.filesDir, "screens").apply { mkdirs() }
         val image = instrumentation.uiAutomation.takeScreenshot()

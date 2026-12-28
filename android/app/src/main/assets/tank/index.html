@@ -10,14 +10,15 @@
 <script src="tankview.js"></script>
 <script>
 // Az app (TankScene.kt) a "view" metódusait hívja; vissza csak a Host felületen szól.
-var view = null;
+var view = null, shown = false;
+// Kész: az első képkocka kirajzolása után. Az onAnchors és az onHeading is képkockánként szól először.
+function ready() { if (!shown) { shown = true; Host.onReady(); } }
 try {
   var canvas = document.getElementById('tank');
   canvas.addEventListener('webglcontextlost', function () { Host.onFailed('elveszett a WebGL-kapcsolat'); });
   view = location.hash === '#drive'
-    ? TankView.createDrive(canvas, { onHeading: function (deg) { Host.onHeading(deg); } })
-    : TankView.createExploded(canvas, { onFrame: function (anchors) { Host.onAnchors(JSON.stringify(anchors)); } });
-  Host.onReady();
+    ? TankView.createDrive(canvas, { onHeading: function (deg) { Host.onHeading(deg); ready(); } })
+    : TankView.createExploded(canvas, { onFrame: function (anchors) { Host.onAnchors(JSON.stringify(anchors)); ready(); } });
 } catch (e) {
   Host.onFailed(String(e));
 }
