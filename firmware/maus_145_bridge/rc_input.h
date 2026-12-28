@@ -40,6 +40,13 @@ inline void initRcInputs() {
   PCMSK2 |= (1 << PCINT18) | (1 << PCINT19) | (1 << PCINT20) | (1 << PCINT21);
 }
 
+inline bool rcChannelAlive(uint8_t ch) {
+  noInterrupts();
+  uint32_t last = rcLastValidMs[ch];
+  interrupts();
+  return last != 0 && millis() - last <= 500;
+}
+
 inline uint16_t readRcChannelSafe(uint8_t ch) {
   if (ch >= 4) return 1500;
   noInterrupts();

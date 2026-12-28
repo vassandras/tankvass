@@ -51,6 +51,7 @@ data class TopBarUiState(
     val batteryPercent: Int = 93,
     val gndOk: Boolean = true,
     val isEstopActive: Boolean = false,
+    val isEstopUnconfirmed: Boolean = false,
     val darkTheme: Boolean = true
 )
 
@@ -193,7 +194,11 @@ fun TopStatusBar(
                     ) {
                         Icon(Icons.Filled.Warning, contentDescription = null, tint = mausColors.error)
                         Text(
-                            text = "VÉSZSTOP AKTÍV (1500 µs)",
+                            text = if (state.isEstopUnconfirmed) {
+                                "VÉSZSTOP: NINCS VISSZAIGAZOLÁS!"
+                            } else {
+                                "VÉSZSTOP AKTÍV (1500 µs)"
+                            },
                             style = TabularTelemetryStyle.copy(color = Color.White)
                         )
                     }

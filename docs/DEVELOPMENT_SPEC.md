@@ -67,10 +67,12 @@ Minden App → Arduino csomag **`START_BYTE = 255`** bájttal kezdődik és **`E
 `[255, 203, D6_X10US, D7_X10US, D9_X10US, 254]`
 - `D6_X10US`, `D7_X10US`: `80..220` (`800..2200 µs`); `D9_X10US`: `140..160` (`1400..1600 µs`).
 - Csak `500 ms` kommunikációs watchdoggal aktív (az éles `Auto menet` emelt lánctalpas padteszthez és a `Pre-Flight` öndiagnosztikához).
+- A watchdogot csak friss `203`-as keret táplálja, a Heartbeat nem; a tartott értéket az app `100–150 ms`-onként ismétli.
 
 ### 2.6. Telemetria (`Arduino → App`, ASCII sor)
 `T:ch1,ch2,ch3,ch4;M:d6,d7;V:vbat;VMIN:vmin;S:slew;B:pos;FS:cnt\n`
 - Példa: `T:1500,1502,1000,2000;M:1500,1500;V:12.4;VMIN:11.8;S:2;B:3;FS:0`
+- Opcionális mezők a sor végén: `E:0|1` = vezérlő oldali VÉSZSTOP visszaigazolás. Az app a `202` VÉSZSTOP keretet `100 ms`-onként ismétli, amíg `E:1` nem érkezik, és `E:1` esetén akkor is VÉSZSTOP-ba lép, ha azt a vezérlő indította.
 - A `TelemetryParser` minden hibás/csonka sort eldob (számláltan naplózza), és soha nem dob kezeletlen kivételt (`R07`, `R09`).
 
 ---

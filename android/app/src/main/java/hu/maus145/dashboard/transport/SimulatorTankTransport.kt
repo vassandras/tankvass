@@ -172,7 +172,8 @@ class SimulatorTankTransport(
             failSafeCount = failSafeCount,
             vccVolts = if (vccFaultActive) 5.38f else 4.98f,
             mcuTempC = 32 + (load * 4f).toInt(),
-            rxHz = 50
+            rxHz = 50,
+            estopActive = estopActive
         )
     }
 

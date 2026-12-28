@@ -108,6 +108,7 @@ class BluetoothSppTransport(
             socket = activeSocket
             outputStream = activeSocket.outputStream
             lastPacketTimeMs = System.currentTimeMillis()
+            _telemetry.update { it.copy(estopActive = null) } // Előző kapcsolat visszaigazolása nem érvényes
 
             _health.value = ConnectionHealth(
                 mode = TransportMode.HC05_LIVE,

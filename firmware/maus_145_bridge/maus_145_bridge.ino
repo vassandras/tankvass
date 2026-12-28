@@ -47,6 +47,7 @@ bool benediniHoldActive = false;
 
 uint32_t failSafeCount = 0;
 uint32_t lastBtPacketMs = 0;
+uint32_t lastDirectDriveMs = 0;
 uint32_t lastTelemetryMs = 0;
 uint32_t lastLoopMs = 0;
 float vbatVolts = 12.4f;
@@ -130,6 +131,7 @@ static void processFrame(const uint8_t* buf, uint8_t len) {
     tuning.auxCh4Mode = (buf[8] >> 4) & 0x0F;
   } else if (len == 7 && buf[1] == CMD_TESTER_ID) {
     if (estopActive && buf[2] != 0) return;
+    directDriveActive = false; // A teszter (KI is) atveszi a vezerlest, igy KI utan ujra a Futaba iranyit
     tester.mode = constrain(buf[2], 0, 3);
     tester.target = constrain(buf[3], 0, 4);
     tester.pulseUs = (uint16_t)constrain(buf[4], 80, 220) * 10;
@@ -165,13 +167,14 @@ static void processFrame(const uint8_t* buf, uint8_t len) {
     if (cmd == 0) {
       estopActive = false;
     } else if (cmd == 1) {
-      forceFailSafe(true);
+      forceFailSafe(!estopActive); // Az app a visszaigazolasig ismetli, egyszer szamoljuk
     } else if (cmd == 2) {
       vminVolts = vbatVolts;
     }
   } else if (len == 6 && buf[1] == CMD_DIRECT_DRIVE_ID) {
     if (estopActive) return;
     directDriveActive = true;
+    lastDirectDriveMs = lastBtPacketMs;
     directD6Us = (uint16_t)constrain(buf[2], 80, 220) * 10;
     directD7Us = (uint16_t)constrain(buf[3], 80, 220) * 10;
     directD9Us = constrain((uint16_t)buf[4] * 10, D9_SAFE_MIN_US, D9_SAFE_MAX_US);
@@ -181,7 +184,7 @@ static void processFrame(const uint8_t* buf, uint8_t len) {
 void setup() {
   pinMode(PIN_D12_TBS5_PROG, OUTPUT);
   digitalWrite(PIN_D12_TBS5_PROG, LOW);
-  btSerial.begin(9600);
+  btSerial.begin();
   initRcInputs();
 
   escLeft.attach(PIN_D6_ESC_LEFT, 800, 2200);
@@ -230,8 +233,11 @@ void loop() {
     d12ProgPulseUntilMs = 0;
   }
 
-  // Watchdog (R01): ha aktiv teszt vagy direct drive alatt megszakad a BT
-  if ((tester.mode != 0 || directDriveActive) && (nowMs - lastBtPacketMs > WATCHDOG_TIMEOUT_MS)) {
+  // Watchdog (R01): aktiv teszt vagy nyomva tartott hang alatt barmely keret (heartbeat is) eletjel,
+  // Direct Drive alatt viszont csak friss 203-as keret, kulonben a heartbeat eletben tartana egy beragadt gazt.
+  bool btSilent = nowMs - lastBtPacketMs > WATCHDOG_TIMEOUT_MS;
+  bool driveStale = nowMs - lastDirectDriveMs > WATCHDOG_TIMEOUT_MS;
+  if ((btSilent && (tester.mode != 0 || benediniHoldActive)) || (directDriveActive && driveStale)) {
     forceFailSafe(true);
   }
 
@@ -242,6 +248,7 @@ void loop() {
 
   bool hwKill = (ch3 < 1200) || tuning.killSwitchSw || estopActive;
 
+  bool neutralNow = hwKill;
   uint16_t targetD6 = PWM_NEUTRAL_US;
   uint16_t targetD7 = PWM_NEUTRAL_US;
   uint16_t targetD9 = PWM_NEUTRAL_US;
@@ -262,6 +269,8 @@ void loop() {
       if (tester.target == 0 || tester.target == 2) targetD7 = testUs;
       if (tester.target == 0 || tester.target == 3) currD8Us = testUs;
       if (tester.target == 4) targetD9 = constrain(testUs, D9_SAFE_MIN_US, D9_SAFE_MAX_US);
+    } else if (!rcChannelAlive(0) || !rcChannelAlive(1)) {
+      neutralNow = true; // Elveszett Futaba jel
     } else {
       uint16_t inTh = tuning.swapCh1Ch2 ? ch2 : ch1;
       uint16_t inSt = tuning.swapCh1Ch2 ? ch1 : ch2;
@@ -280,8 +289,9 @@ void loop() {
     }
   }
 
-  currD6Us = stepSlew(currD6Us, targetD6, tuning.slewRatePct, dtSec);
-  currD7Us = stepSlew(currD7Us, targetD7, tuning.slewRatePct, dtSec);
+  // Kill switch, VESZSTOP es jelvesztes: rampa nelkul, azonnal 1500 us
+  currD6Us = neutralNow ? PWM_NEUTRAL_US : stepSlew(currD6Us, targetD6, tuning.slewRatePct, dtSec);
+  currD7Us = neutralNow ? PWM_NEUTRAL_US : stepSlew(currD7Us, targetD7, tuning.slewRatePct, dtSec);
   currD9Us = constrain(targetD9, D9_SAFE_MIN_US, D9_SAFE_MAX_US);
 
   if (!benediniHoldActive && tester.mode == 0 && nowMs > benediniPulseUntilMs) {
@@ -298,7 +308,7 @@ void loop() {
   vbatVolts = vbatVolts * 0.85f + rawV * 0.15f;
   if (vbatVolts < vminVolts && vbatVolts > 3.0f) vminVolts = vbatVolts;
 
-  if (nowMs - lastTelemetryMs >= 100) {
+  if (nowMs - lastTelemetryMs >= TELEMETRY_INTERVAL_MS && btSerial.txIdle()) {
     lastTelemetryMs = nowMs;
     btSerial.print("T:"); btSerial.print(ch1); btSerial.print(",");
     btSerial.print(ch2); btSerial.print(",");
@@ -310,6 +320,7 @@ void loop() {
     btSerial.print(";S:"); btSerial.print(tuning.slewRatePct);
     btSerial.print(";B:"); btSerial.print(activeBenediniPos);
     btSerial.print(";FS:"); btSerial.print(failSafeCount);
+    btSerial.print(";E:"); btSerial.print(estopActive ? 1 : 0);
     btSerial.print(";VCC:"); btSerial.print(readInternalVccVolts(), 2);
     btSerial.print(";TMP:"); btSerial.print(readInternalTempC());
     btSerial.println(";HZ:50");

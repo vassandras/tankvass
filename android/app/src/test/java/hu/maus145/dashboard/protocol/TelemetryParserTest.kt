@@ -39,6 +39,14 @@ class TelemetryParserTest {
     }
 
     @Test
+    fun parseLine_estopAcknowledgement() {
+        val base = "T:1500,1500,1500,1500;M:1500,1500;V:12.3;VMIN:11.9;S:25;B:1;FS:0"
+        assertNull(TelemetryParser.parseLine(base)!!.estopActive)
+        assertEquals(true, TelemetryParser.parseLine("$base;E:1")!!.estopActive)
+        assertEquals(false, TelemetryParser.parseLine("$base;E:0")!!.estopActive)
+    }
+
+    @Test
     fun parseLine_rejectsMalformedOrPartialLinesWithoutThrowing() {
         assertNull(TelemetryParser.parseLine(""))
         assertNull(TelemetryParser.parseLine("T:1500,1500;M:1500,1500;V:12.4"))

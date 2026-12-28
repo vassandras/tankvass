@@ -11,6 +11,8 @@ import hu.maus145.dashboard.data.SettingsRepository
 import hu.maus145.dashboard.data.TurretHomeMode
 import hu.maus145.dashboard.domain.BatteryChemistry
 import hu.maus145.dashboard.domain.BatteryEstimator
+import hu.maus145.dashboard.domain.EstopAction
+import hu.maus145.dashboard.domain.EstopSync
 import hu.maus145.dashboard.domain.VminAlarmLevel
 import hu.maus145.dashboard.firmware.Stk500v1Flasher
 import hu.maus145.dashboard.firmware.UsbSerialDeviceInfo
@@ -107,6 +109,8 @@ class TankViewModel(application: Application) : AndroidViewModel(application) {
     private var transportObserverJob: Job? = null
     private var tuningDebounceJob: Job? = null
     private var heartbeatJob: Job? = null
+    private var estopSyncJob: Job? = null
+    private val estopSync = EstopSync()
     private var smartRoutineJob: Job? = null
     private var lastLoggedAlarm: VminAlarmLevel = VminAlarmLevel.OK
     private var startupAutoConnectAttempted = false
@@ -289,6 +293,29 @@ class TankViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private fun startEstopSyncLoop() {
+        estopSyncJob?.cancel()
+        estopSync.reset()
+        estopSyncJob = viewModelScope.launch {
+            while (isActive && _uiState.value.transportMode == TransportMode.HC05_LIVE) {
+                delay(EstopSync.TICK_MS)
+                if (bluetoothTransport.health.value.status != ConnectionStatus.CONNECTED) continue
+                val controllerActive = bluetoothTransport.telemetry.value.estopActive
+                when (estopSync.tick(_uiState.value.isEstopActive, controllerActive)) {
+                    EstopAction.SEND_ACTIVATE ->
+                        bluetoothTransport.sendFrame(MausProtocol.encodeSystem(SystemCommand.ACTIVATE_ESTOP))
+                    EstopAction.SEND_RELEASE ->
+                        bluetoothTransport.sendFrame(MausProtocol.encodeSystem(SystemCommand.RELEASE_ESTOP))
+                    EstopAction.LATCH_UI -> {
+                        triggerEstop()
+                        addEvent("VÉSZSTOP", LogLevel.CRIT, "A vezérlő Fail-Safe állapotban van.")
+                    }
+                    EstopAction.NONE -> Unit
+                }
+            }
+        }
+    }
+
     fun updateTuning(profileId: DrivingProfileId, tuning: TuningFrame) {
         viewModelScope.launch { repository.saveActiveTuning(profileId, tuning) }
         _uiState.update { it.copy(isSyncingTuning = true) }
@@ -355,6 +382,7 @@ class TankViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun releaseEstop() {
+        estopSync.requestRelease()
         _uiState.update { it.copy(isEstopActive = false) }
         viewModelScope.launch {
             activeTransport.sendFrame(MausProtocol.encodeSystem(SystemCommand.RELEASE_ESTOP))
@@ -555,17 +583,14 @@ class TankViewModel(application: Application) : AndroidViewModel(application) {
             delay(650L)
 
             _uiState.update { it.copy(smartStatusText = "Pre-Flight: 2/5 D6 Bal ESC próba…") }
-            sendFrame(MausProtocol.encodeDirectDrive(DirectDriveFrame(162, 150, 150)))
-            delay(700L)
+            holdDirectDrive(DirectDriveFrame(162, 150, 150), 700L)
 
             _uiState.update { it.copy(smartStatusText = "Pre-Flight: 3/5 D7 Jobb ESC próba…") }
-            sendFrame(MausProtocol.encodeDirectDrive(DirectDriveFrame(150, 162, 150)))
-            delay(700L)
+            holdDirectDrive(DirectDriveFrame(150, 162, 150), 700L)
 
             _uiState.update { it.copy(smartStatusText = "Pre-Flight: 4/5 D8 Hang + D9 Torony (1550 µs)…", d9Us = 1550) }
             triggerQuickSound(2)
-            sendFrame(MausProtocol.encodeDirectDrive(DirectDriveFrame(150, 150, 155)))
-            delay(700L)
+            holdDirectDrive(DirectDriveFrame(150, 150, 155), 700L)
 
             sendFrame(MausProtocol.encodeDirectDrive(DirectDriveFrame(150, 150, 150)))
             sendFrame(MausProtocol.encodeEk2Tester(Ek2TesterFrame(Ek2Mode.OFF, Ek2Target.ALL, 150)))
@@ -578,6 +603,16 @@ class TankViewModel(application: Application) : AndroidViewModel(application) {
                 )
             }
             addEvent("PRE-FLIGHT", if (vbatOk) LogLevel.OK else LogLevel.CRIT, "Öndiagnosztika vége: $resultText")
+        }
+    }
+
+    /** A vezérlő watchdogja csak friss 203-as kereteket fogad el, ezért a tartott értéket ismételni kell. */
+    private suspend fun holdDirectDrive(frame: DirectDriveFrame, durationMs: Long) {
+        var elapsedMs = 0L
+        while (elapsedMs < durationMs) {
+            sendFrame(MausProtocol.encodeDirectDrive(frame))
+            delay(100L)
+            elapsedMs += 100L
         }
     }
 
@@ -814,6 +849,7 @@ class TankViewModel(application: Application) : AndroidViewModel(application) {
     override fun onCleared() {
         super.onCleared()
         heartbeatJob?.cancel()
+        estopSyncJob?.cancel()
         tuningDebounceJob?.cancel()
         transportObserverJob?.cancel()
     }

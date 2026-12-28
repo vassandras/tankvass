@@ -15,6 +15,7 @@ static const uint16_t PWM_MAX_US = 2000;
 static const uint16_t D9_SAFE_MIN_US = 1400;
 static const uint16_t D9_SAFE_MAX_US = 1600;
 static const uint32_t WATCHDOG_TIMEOUT_MS = 500;
+static const uint32_t TELEMETRY_INTERVAL_MS = 150; // ~95 bajtos sor 9600 bps-en ~100 ms
 
 struct TuningState {
   bool singleStick = true;

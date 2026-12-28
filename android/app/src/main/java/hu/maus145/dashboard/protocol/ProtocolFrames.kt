@@ -137,5 +137,7 @@ data class TelemetrySnapshot(
     val failSafeCount: Int,
     val vccVolts: Float = 5.0f,
     val mcuTempC: Int = 31,
-    val rxHz: Int = 50
+    val rxHz: Int = 50,
+    /** Vezérlő oldali VÉSZSTOP visszaigazolás (`E:`); `null`, ha a firmware nem küldi. */
+    val estopActive: Boolean? = null
 )

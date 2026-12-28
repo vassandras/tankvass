@@ -44,6 +44,12 @@ object TelemetryParser {
         val mcuTemp = fields["TMP"]?.toIntOrNull() ?: 31
         val rxHz = fields["HZ"]?.toIntOrNull() ?: 50
 
+        val estopActive = when (fields["E"]) {
+            "1" -> true
+            "0" -> false
+            else -> null
+        }
+
         return TelemetrySnapshot(
             ch1Us = ch1,
             ch2Us = ch2,
@@ -58,7 +64,8 @@ object TelemetryParser {
             failSafeCount = fsCount,
             vccVolts = vcc,
             mcuTempC = mcuTemp,
-            rxHz = rxHz
+            rxHz = rxHz,
+            estopActive = estopActive
         )
     }
 }

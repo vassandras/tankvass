@@ -135,6 +135,9 @@ fun MausAppShell(
         batteryPercent = uiState.batteryPercent,
         gndOk = true,
         isEstopActive = uiState.isEstopActive,
+        isEstopUnconfirmed = uiState.isEstopActive &&
+            uiState.transportMode == TransportMode.HC05_LIVE &&
+            uiState.telemetry.estopActive != true,
         darkTheme = uiState.settings.darkTheme
     )
 
