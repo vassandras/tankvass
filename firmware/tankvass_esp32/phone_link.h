@@ -19,11 +19,9 @@ public:
     prefs_.begin("phone", false);
     gate_ = PhoneGate(savedOwner_ = prefs_.getULong64("owner", 0));
 
+    // Kijelzo nelkul a Bluetooth-verem minden parositast maga fogad el, a vedelem ezert a
+    // csatlakozasnal van. Az tudja megkerulni, aki a tulajdonos telefon cimet hamisitja.
     bt_.enableSSP();
-    bt_.onConfirmRequest([this](uint32_t) {
-      Lock lock;
-      return gate_.pairingOpen();
-    });
     bt_.onConnect([this](const BTAddress &a) {
       Lock lock;
       gate_.onConnect(toKey(a));
@@ -57,7 +55,9 @@ public:
       updateVisibility();
     }
     for (const BTAddress &a : bt_.peers()) {
-      if (toKey(a) == owner) continue;
+      // Epp most is csatlakozhatott az elso telefon, ezert friss tulajdonos kell
+      uint64_t now = currentOwner();
+      if (now == 0 || toKey(a) == now) continue;
       bt_.disconnect(a);
       bt_.deleteBond(a);
     }
