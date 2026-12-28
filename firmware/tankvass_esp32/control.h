@@ -22,7 +22,6 @@ struct RcInput {
 
 struct Outputs {
   int left = NEUTRAL, right = NEUTRAL, turret = NEUTRAL, spindle = NEUTRAL;
-  bool enabled = false;
 };
 
 struct Tuning {
@@ -100,10 +99,18 @@ public:
     }
   }
 
+  // Csak sikeres INA226-olvasaskor hivando. Meres nelkul a hajtas bekapcsoltnak szamit.
+  void setDriveVolts(float volts, uint32_t nowMs) {
+    bool on = volts > (driveOn_ ? config::DRIVE_OFF_VOLTS : config::DRIVE_ON_VOLTS);
+    if (on && !driveOn_) rearm(nowMs);
+    driveOn_ = on;
+  }
+
   Outputs step(const RcInput &rc, uint32_t nowMs) {
     float dt = started_ ? (nowMs - lastStepMs_) / 1000.0f : 0.0f;
     if (dt > 0.05f) dt = 0.05f; // Akadozas utan se ugorjon a rampa
     lastStepMs_ = nowMs;
+    if (!started_) rearm(nowMs);
     started_ = true;
 
     // R01: teszt es tartott hang alatt barmely keret eletjel, Direct Drive-hoz friss 203-as keret kell.
@@ -116,32 +123,36 @@ public:
     bool killed = rc.alive[2] && rc.us[2] < KILL_BELOW;
     // Vevo nelkul (padteszt) az app vezerelhet; ha mar volt vevo, a kiesese mindent leallit.
     bool safe = estop_ || tuning_.softKill || killed || (rcSeen_ && !rcOk);
-    updateEnable(safe, nowMs);
-
-    bool armed = out_.enabled && nowMs - enabledAtMs_ >= config::ARM_NEUTRAL_MS;
-    if (safe || !armed) {
-      sticksReleased_ = false;
+    if (nowMs - armStartMs_ >= config::ARM_NEUTRAL_MS) armed_ = true;
+    // Leallaskor is folyamatos 1500 us megy ki: a jelvesztesre adott ESC-valasz ismeretlen.
+    if (safe || !armed_ || !driveOn_) {
+      released_ = false;
       left_.stop();
       right_.stop();
       return publish(NEUTRAL);
     }
 
     int l = NEUTRAL, r = NEUTRAL, turret = NEUTRAL;
+    bool commandNeutral = true;
     if (direct_) {
       l = directLeft_;
       r = directRight_;
       turret = directTurret_;
+      commandNeutral = nearNeutral(l) && nearNeutral(r);
     } else if (testerMode_ != 0) {
       int t = testerPulse(dt);
       if (testerTarget_ == 0 || testerTarget_ == 1) l = t;
       if (testerTarget_ == 0 || testerTarget_ == 2) r = t;
       if (testerTarget_ == 4) turret = t;
+      commandNeutral = nearNeutral(l) && nearNeutral(r);
     } else if (rcOk) {
-      // Leallas utan csak elengedett karokkal indulhat ujra
-      if (nearNeutral(rc.us[0]) && nearNeutral(rc.us[1])) sticksReleased_ = true;
-      if (sticksReleased_) mix(rc, l, r);
+      mix(rc, l, r);
+      commandNeutral = nearNeutral(rc.us[0]) && nearNeutral(rc.us[1]);
       if (tuning_.ch4Turret && rc.alive[3]) turret = rc.us[3];
     }
+    // Leallas utan barmely forrasbol csak semleges parancs utan indulhat ujra
+    if (commandNeutral) released_ = true;
+    if (!released_) l = r = NEUTRAL;
     left_.step(l, tuning_.slew, nowMs, dt);
     right_.step(r, tuning_.slew, nowMs, dt);
     return publish(turret);
@@ -164,17 +175,10 @@ private:
     soundHold_ = false;
   }
 
-  void updateEnable(bool safe, uint32_t nowMs) {
-    if (safe) {
-      if (!safeSince_) { safeSinceMs_ = nowMs; safeSince_ = true; }
-      if (nowMs - safeSinceMs_ >= config::DISABLE_AFTER_SAFE_MS) out_.enabled = false;
-      return;
-    }
-    safeSince_ = false;
-    if (!out_.enabled) {
-      out_.enabled = true;
-      enabledAtMs_ = nowMs;
-    }
+  void rearm(uint32_t nowMs) {
+    armed_ = false;
+    armStartMs_ = nowMs;
+    testerMode_ = 0; // A sopro teszt maga is athalad a semlegesen, ezert ujra kell inditani
   }
 
   Outputs publish(int turret) {
@@ -212,11 +216,11 @@ private:
   Track left_, right_;
   Outputs out_;
   bool started_ = false, estop_ = false, direct_ = false, soundHold_ = false;
-  bool rcSeen_ = false, sticksReleased_ = false, safeSince_ = false;
+  bool rcSeen_ = false, released_ = false, armed_ = false, driveOn_ = true;
   int testerMode_ = 0, testerTarget_ = 0, testerUs_ = NEUTRAL, sweepSpeed_ = 40;
   int directLeft_ = NEUTRAL, directRight_ = NEUTRAL, directTurret_ = NEUTRAL, soundPos_ = 1;
   float sweepPhase_ = 0;
   uint32_t failSafes_ = 0;
-  uint32_t lastStepMs_ = 0, lastFrameMs_ = 0, lastDirectMs_ = 0, safeSinceMs_ = 0, enabledAtMs_ = 0;
+  uint32_t lastStepMs_ = 0, lastFrameMs_ = 0, lastDirectMs_ = 0, armStartMs_ = 0;
 };
 }

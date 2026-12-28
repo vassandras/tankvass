@@ -133,6 +133,8 @@ fun MausAppShell(
         vbatVolts = uiState.calibratedVbat,
         vminVolts = uiState.calibratedVmin,
         batteryPercent = uiState.batteryPercent,
+        vminAlarm = uiState.vminAlarm,
+        batteryChemistry = uiState.settings.batteryChemistry,
         gndOk = true,
         isEstopActive = uiState.isEstopActive,
         isEstopUnconfirmed = uiState.isEstopActive &&

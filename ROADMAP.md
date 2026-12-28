@@ -92,6 +92,10 @@ A lezárt kiadások története a [CHANGELOG.md](file:///e:/Dev/AppVass/CHANGELO
 - `[x]` **`D17` — Protokoll-bővítések (`202` & `203`):** Jóváhagyva a `202` rendszerkeret bővítése (`2 = VMIN Reset`, `3 = Heartbeat`) és a `203` Direct Drive (`6 B`: `[255, 203, D6_X10US, D7_X10US, D9_X10US, 254]`, `500 ms` watchdog) az éles `Auto menet` és `Pre-Flight` számára (`VF-03`, `VF-04`).
 - `[x]` **`D18` — Futaba gázkar alapú Teach (`5. Programozás`):** A Betanító varázsló 2–3. lépése (Gyorsítási pont / Teljes gáz) alapértelmezetten a fizikai Futaba gázkarral történik, élő `CH1` µs visszajelzéssel és `D8` triggerrel az appból (`VF-02`).
 
+- `[~]` **`D19` — ESP32 saját hanggal (`2026-12-28`, felhasználói döntés):** Az eredeti ESP32 (WROOM-32) kiváltja az Arduinót, a HC-05-öt és a Benedinit. Az Arduinóra, HC-05-re és Benedinire vonatkozó korábbi pontokat ez felülírja.
+  - `[x]` Firmware alapjai (`firmware/tankvass_esp32`): RC, ESC, Bluetooth, biztonsági leállítás; PC-s tesztek és fordítás zöld.
+  - `[ ]` Padteszt valódi hardveren, Bluetooth-hozzáférés védelme, szenzorok, túláramvédelem, saját hang, app igazítása.
+
 ---
 
 ## 5. Tudatosan elvetett tételek (`[-]`)

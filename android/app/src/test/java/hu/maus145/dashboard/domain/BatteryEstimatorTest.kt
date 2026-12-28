@@ -22,8 +22,17 @@ class BatteryEstimatorTest {
 
     @Test
     fun evaluateVminAlarm_dualThreshold() {
-        assertEquals(VminAlarmLevel.OK, BatteryEstimator.evaluateVminAlarm(10.5f))
-        assertEquals(VminAlarmLevel.WARNING_UNDER_10_5, BatteryEstimator.evaluateVminAlarm(10.4f))
-        assertEquals(VminAlarmLevel.CRITICAL_UNDER_9_5, BatteryEstimator.evaluateVminAlarm(9.4f))
+        assertEquals(VminAlarmLevel.OK, BatteryEstimator.evaluateVminAlarm(10.5f, BatteryChemistry.LIPO_3S))
+        assertEquals(VminAlarmLevel.WARNING, BatteryEstimator.evaluateVminAlarm(10.4f, BatteryChemistry.LIPO_3S))
+        assertEquals(VminAlarmLevel.CRITICAL, BatteryEstimator.evaluateVminAlarm(9.4f, BatteryChemistry.LIPO_3S))
+    }
+
+    @Test
+    fun evaluateVminAlarm_followsBatteryType() {
+        assertEquals(VminAlarmLevel.OK, BatteryEstimator.evaluateVminAlarm(7.4f, BatteryChemistry.LIPO_2S))
+        assertEquals(VminAlarmLevel.WARNING, BatteryEstimator.evaluateVminAlarm(6.9f, BatteryChemistry.LIPO_2S))
+        assertEquals(VminAlarmLevel.CRITICAL, BatteryEstimator.evaluateVminAlarm(6.3f, BatteryChemistry.LIPO_2S))
+        assertEquals(VminAlarmLevel.CRITICAL, BatteryEstimator.evaluateVminAlarm(7.4f, BatteryChemistry.LIPO_3S))
+        assertEquals(VminAlarmLevel.NO_DATA, BatteryEstimator.evaluateVminAlarm(0f, BatteryChemistry.LIPO_2S))
     }
 }

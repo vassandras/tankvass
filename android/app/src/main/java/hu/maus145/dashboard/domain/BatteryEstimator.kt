@@ -5,24 +5,27 @@ import kotlin.math.roundToInt
 enum class BatteryChemistry(
     val displayName: String,
     val emptyVolts: Float,
-    val fullVolts: Float
+    val fullVolts: Float,
+    val warnVolts: Float = 10.5f,
+    val critVolts: Float = 9.5f
 ) {
+    LIPO_2S("2S LiPo (7,4 V)", 6.4f, 8.4f, warnVolts = 7.0f, critVolts = 6.4f),
     LIPO_3S("3S LiPo (11,1 V)", 9.6f, 12.6f),
     PB_12V("12 V Pb / Zselés", 10.5f, 12.8f),
     NIMH_10S("10S NiMH (12,0 V)", 10.0f, 14.0f)
 }
 
 enum class VminAlarmLevel {
+    /** Nincs mérés, vagy a hajtásakku ki van kapcsolva. */
+    NO_DATA,
     OK,
-    WARNING_UNDER_10_5,
-    CRITICAL_UNDER_9_5
+    WARNING,
+    CRITICAL
 }
 
 object BatteryEstimator {
     const val VCAL_MIN: Float = 0.85f
     const val VCAL_MAX: Float = 1.15f
-    const val WARN_THRESHOLD_V: Float = 10.5f
-    const val CRIT_THRESHOLD_V: Float = 9.5f
 
     fun applyCalibration(rawVolts: Float, vCalFactor: Float): Float {
         if (!rawVolts.isFinite()) return 0f
@@ -38,11 +41,12 @@ object BatteryEstimator {
         return (ratio * 100f).roundToInt()
     }
 
-    fun evaluateVminAlarm(vminVolts: Float): VminAlarmLevel {
-        if (!vminVolts.isFinite()) return VminAlarmLevel.CRITICAL_UNDER_9_5
+    fun evaluateVminAlarm(vminVolts: Float, chemistry: BatteryChemistry): VminAlarmLevel {
+        if (!vminVolts.isFinite()) return VminAlarmLevel.CRITICAL
         return when {
-            vminVolts < CRIT_THRESHOLD_V -> VminAlarmLevel.CRITICAL_UNDER_9_5
-            vminVolts < WARN_THRESHOLD_V -> VminAlarmLevel.WARNING_UNDER_10_5
+            vminVolts <= 0f -> VminAlarmLevel.NO_DATA
+            vminVolts < chemistry.critVolts -> VminAlarmLevel.CRITICAL
+            vminVolts < chemistry.warnVolts -> VminAlarmLevel.WARNING
             else -> VminAlarmLevel.OK
         }
     }

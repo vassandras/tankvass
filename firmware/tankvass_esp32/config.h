@@ -8,7 +8,7 @@ constexpr int ESC_LEFT = 25;            // 74HCT125-on at
 constexpr int ESC_RIGHT = 26;
 constexpr int TURRET = 23;
 constexpr int SPINDLE = 13;
-constexpr int OUTPUT_DISABLE = 4;       // 74HCT125 /OE: LOW = engedelyezve, kulso felhuzassal
+constexpr int OUTPUT_DISABLE = 4;       // 74HCT125 /OE: LOW = engedelyezve. Kulso felhuzas: reset es lefagyas alatt tilt
 constexpr int I2C_SDA = 21;
 constexpr int I2C_SCL = 22;
 constexpr int SENSE_5V = 32;            // 10k + 10k oszto
@@ -31,6 +31,9 @@ constexpr int OUTPUT_CEILING_PCT = 60;
 
 // ESC-fuggo ertekek: padteszten kell igazolni!
 constexpr uint32_t REVERSE_NEUTRAL_HOLD_MS = 2000; // Ennyi semleges kell elore utan a tolatashoz
-constexpr uint32_t DISABLE_AFTER_SAFE_MS = 2000;   // Biztonsagi allapotban ennyi semleges utan tilt az /OE
-constexpr uint32_t ARM_NEUTRAL_MS = 1000;          // Engedelyezes utan ennyi semleges az ESC-nek
+constexpr uint32_t ARM_NEUTRAL_MS = 1000;          // Indulas es a hajtas bekapcsolasa utan ennyi semleges az ESC-nek
+
+// Hajtasakku jelenlete a bal INA226 alapjan (2S es 3S eseten is jo hiszterezis)
+constexpr float DRIVE_ON_VOLTS = 5.0f;
+constexpr float DRIVE_OFF_VOLTS = 4.0f;
 }

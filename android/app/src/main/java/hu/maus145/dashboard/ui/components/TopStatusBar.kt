@@ -37,6 +37,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import hu.maus145.dashboard.domain.BatteryChemistry
+import hu.maus145.dashboard.domain.VminAlarmLevel
 import hu.maus145.dashboard.ui.theme.LocalMausColors
 import hu.maus145.dashboard.ui.theme.TabularTelemetryStyle
 import java.util.Locale
@@ -49,6 +51,8 @@ data class TopBarUiState(
     val vbatVolts: Float = 12.4f,
     val vminVolts: Float = 11.8f,
     val batteryPercent: Int = 93,
+    val vminAlarm: VminAlarmLevel = VminAlarmLevel.OK,
+    val batteryChemistry: BatteryChemistry = BatteryChemistry.LIPO_3S,
     val gndOk: Boolean = true,
     val isEstopActive: Boolean = false,
     val isEstopUnconfirmed: Boolean = false,
@@ -217,26 +221,26 @@ fun TopStatusBar(
             }
         }
 
-        if (state.vminVolts < 9.5f) {
+        if (state.vminAlarm == VminAlarmLevel.CRITICAL) {
             Surface(
                 shape = RoundedCornerShape(10.dp),
                 color = mausColors.error.copy(alpha = 0.18f),
                 border = BorderStroke(1.dp, mausColors.error)
             ) {
                 Text(
-                    text = String.format(hu, "KRITIKUS VMIN: %.1f V (< 9,5 V)!", state.vminVolts),
+                    text = String.format(hu, "KRITIKUS VMIN: %.1f V (< %.1f V)!", state.vminVolts, state.batteryChemistry.critVolts),
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
                     style = TabularTelemetryStyle.copy(fontSize = 11.sp, color = mausColors.error)
                 )
             }
-        } else if (state.vminVolts < 10.5f) {
+        } else if (state.vminAlarm == VminAlarmLevel.WARNING) {
             Surface(
                 shape = RoundedCornerShape(10.dp),
                 color = mausColors.warning.copy(alpha = 0.16f),
                 border = BorderStroke(1.dp, mausColors.warning)
             ) {
                 Text(
-                    text = String.format(hu, "FIGYELEM VMIN: %.1f V (< 10,5 V)", state.vminVolts),
+                    text = String.format(hu, "FIGYELEM VMIN: %.1f V (< %.1f V)", state.vminVolts, state.batteryChemistry.warnVolts),
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
                     style = TabularTelemetryStyle.copy(fontSize = 11.sp, color = mausColors.warning)
                 )

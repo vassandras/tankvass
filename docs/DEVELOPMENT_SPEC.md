@@ -80,7 +80,7 @@ Minden App → Arduino csomag **`START_BYTE = 255`** bájttal kezdődik és **`E
 ## 3. Adatmodell & Perzisztencia (`StateFlow` + `DataStore`)
 
 - **`TankSettings`:** `profileId` (`INDOOR | OUTDOOR | CUSTOM`), `mixMode`, `swapCh1Ch2`, `revLeft`, `revRight`, `mixRatio (20..100)`, `maxSpeed (20..100)`, `slewRate (1..100)`, `deadband (0..50)`, `ch1Trim (-100..100)`, `ch2Trim (-100..100)`, `auxCh3`, `auxCh4`. Automatikus szinkron elengedéskor / `200 ms` debounce-szal (`D8`).
-- **`BatteryConfig`:** `chemistry` (`LIPO_3S` [9,6–12,6 V], `PB_12V` [10,5–12,8 V], `NIMH_10S` [10,0–14,0 V]), `vCalFactor` (`0.85..1.15`, multiméteres `A0` korrekció).
+- **`BatteryConfig`:** `chemistry` (`LIPO_2S` [6,4–8,4 V, riasztás `< 7,0 V` / `< 6,4 V`], `LIPO_3S` [9,6–12,6 V], `PB_12V` [10,5–12,8 V], `NIMH_10S` [10,0–14,0 V]), `vCalFactor` (`0.85..1.15`, multiméteres `A0` korrekció).
 - **`TurretHomeConfig`:** `mode` (`SERVO_1500 | TIMED_SPINDLE`), `estimatedDeg`, `spindleRateDegPerSec`.
 - **`ConnectionHealth`:** `mode` (`SIMULATOR | HC05_LIVE`), `status`, `lastPacketAgeMs` (`> 500 ms` sárga figyelmeztetés, `> 1500 ms` piros kapcsolatvesztés + Fail-Safe).
 - **`Ek2State`, `BenediniState`, `SmartRoutineState`, `WiringChecklistState` (`DataStore`)** és **`EventLogEntry`** (RAM max. `200` sor + Android CSV export `D9`).

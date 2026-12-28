@@ -282,7 +282,7 @@ fun SettingsScreen(
                         }
 
                         SegmentedPillBar(
-                            options = listOf("3S LiPo", "12 V Pb", "10S NiMH"),
+                            options = listOf("2S LiPo", "3S LiPo", "12 V Pb", "10S NiMH"),
                             selectedIndex = uiState.settings.batteryChemistry.ordinal,
                             onSelect = { idx ->
                                 onUpdateBatteryConfig(BatteryChemistry.entries[idx], uiState.settings.vCalFactor)

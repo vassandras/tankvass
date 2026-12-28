@@ -25,6 +25,7 @@ A nyitott feladatok, hardveres kérdések és architektúra-döntések a [ROADMA
 - **Hibás beépített `.hex` eltávolítva** az appból.
 - **USB-engedélykérés javítva:** Android 14-től a rendszer kivételt dobott rá, így a firmware-telepítés nem indulhatott el.
 - **ESP32 firmware alapjai** (`firmware/tankvass_esp32`): az Arduino, a HC-05 és a Benedini helyett. Hardveren még nem futott.
+- **2S LiPo akkutípus:** a meglévő választóban; a VMIN-riasztás 2S-nél 7,0 V és 6,4 V, a többi típusnál marad 10,5 V és 9,5 V. A szimulátor továbbra is 3S-t utánoz.
 - **CI:** minden feltöltésnél app- és firmware-tesztek, lint, debug APK és ESP32 fordítás.
 - **Fizikai padteszt (`v1.2.0`):** `v6.docx` 7.1 fizikai padteszt elvégzése a kész hardveren.
 

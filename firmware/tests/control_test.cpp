@@ -75,9 +75,9 @@ static void everyStopIsImmediate() {
     if (how == 2) r.rc.alive[0] = false;
     if (how == 3) r.send({255, 17, 127, 127, 25, 100, 65, 100, 0, 254});
     r.run(10);
-    CHECK(r.stopped() && r.o.enabled);
-    r.run(config::DISABLE_AFTER_SAFE_MS + 20);
-    CHECK(r.stopped() && !r.o.enabled);
+    CHECK(r.stopped());
+    r.run(3000);
+    CHECK(r.stopped());
   }
 }
 static void restartNeedsReleasedSticks() {
@@ -184,6 +184,33 @@ static void noModeExceedsOutputCeiling() {
   for (int i = 0; i < 20; i++) { r.send({255, 202, 3, 254}); r.run(250); }
   CHECK(r.o.left == NEUTRAL - MAX_THROW);
 }
+static void drivePowerUpHoldsNeutralUntilCommandReleased() {
+  for (int source = 0; source < 3; source++) {
+    Rig r;
+    r.c.setDriveVolts(0.0f, r.t);
+    auto command = [&](int x10) {
+      if (source == 0) r.rc.us[0] = x10 * 10;
+      if (source == 1) r.send({255, 203, x10, x10, 150, 254});
+      if (source == 2) r.send({255, 200, 2, 0, x10, 40, 254});
+    };
+    for (int i = 0; i < 20; i++) { command(170); r.run(100); CHECK(r.stopped()); }
+    r.c.setDriveVolts(7.4f, r.t); // 2S
+    for (int i = 0; i < 20; i++) { command(170); r.run(100); CHECK(r.stopped()); }
+    for (int i = 0; i < 3; i++) { command(150); r.run(100); }
+    for (int i = 0; i < 5; i++) { command(170); r.c.setDriveVolts(4.5f, r.t); r.run(100); }
+    CHECK(r.o.left > NEUTRAL); // Rovid feszultsegeses nem allitja le
+  }
+}
+static void killedAppCommandNeedsRelease() {
+  Rig r;
+  for (int i = 0; i < 5; i++) { r.send({255, 203, 160, 160, 150, 254}); r.run(100); }
+  r.rc.us[2] = 1000;
+  r.send({255, 203, 160, 160, 150, 254});
+  r.run(100);
+  r.rc.us[2] = 1500;
+  for (int i = 0; i < 10; i++) { r.send({255, 203, 160, 160, 150, 254}); r.run(100); }
+  CHECK(r.stopped());
+}
 static void parserResyncsAfterNoise() {
   protocol::FrameParser p;
   int frames = 0;
@@ -217,8 +244,10 @@ int main() {
   turretStaysInSafeRange();
   worksWithoutReceiverButLossStopsEverything();
   noModeExceedsOutputCeiling();
+  drivePowerUpHoldsNeutralUntilCommandReleased();
+  killedAppCommandNeedsRelease();
   parserResyncsAfterNoise();
   survivesMillisWrap();
-  printf(failures ? "SIKERTELEN: %d hiba\n" : "SIKERES: 15 teszt\n", failures);
+  printf(failures ? "SIKERTELEN: %d hiba\n" : "SIKERES: 17 teszt\n", failures);
   return failures != 0;
 }

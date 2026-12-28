@@ -133,7 +133,7 @@ class TankViewModel(application: Application) : AndroidViewModel(application) {
                         calibratedVbat = calVbat,
                         calibratedVmin = calVmin,
                         batteryPercent = BatteryEstimator.estimatePercent(calVbat, persisted.batteryChemistry),
-                        vminAlarm = BatteryEstimator.evaluateVminAlarm(calVmin)
+                        vminAlarm = BatteryEstimator.evaluateVminAlarm(calVmin, persisted.batteryChemistry)
                     )
                 }
                 if (!startupAutoConnectAttempted) {
@@ -193,15 +193,15 @@ class TankViewModel(application: Application) : AndroidViewModel(application) {
                     val persisted = _uiState.value.settings
                     val calVbat = BatteryEstimator.applyCalibration(snap.vbatVolts, persisted.vCalFactor)
                     val calVmin = BatteryEstimator.applyCalibration(snap.vminVolts, persisted.vCalFactor)
-                    val alarm = BatteryEstimator.evaluateVminAlarm(calVmin)
+                    val alarm = BatteryEstimator.evaluateVminAlarm(calVmin, persisted.batteryChemistry)
                     if (alarm != lastLoggedAlarm) {
                         lastLoggedAlarm = alarm
                         when (alarm) {
-                            VminAlarmLevel.CRITICAL_UNDER_9_5 ->
-                                addEvent("TÁPELLÁTÁS", LogLevel.CRIT, "KRITIKUS VMIN < 9,5 V (${String.format(Locale.US, "%.1f", calVmin)} V)!")
-                            VminAlarmLevel.WARNING_UNDER_10_5 ->
-                                addEvent("TÁPELLÁTÁS", LogLevel.WARN, "Figyelem: VMIN < 10,5 V (${String.format(Locale.US, "%.1f", calVmin)} V).")
-                            VminAlarmLevel.OK -> Unit
+                            VminAlarmLevel.CRITICAL ->
+                                addEvent("TÁPELLÁTÁS", LogLevel.CRIT, "KRITIKUS VMIN < ${persisted.batteryChemistry.critVolts} V (${String.format(Locale.US, "%.1f", calVmin)} V)!")
+                            VminAlarmLevel.WARNING ->
+                                addEvent("TÁPELLÁTÁS", LogLevel.WARN, "Figyelem: VMIN < ${persisted.batteryChemistry.warnVolts} V (${String.format(Locale.US, "%.1f", calVmin)} V).")
+                            VminAlarmLevel.OK, VminAlarmLevel.NO_DATA -> Unit
                         }
                     }
                     _uiState.update {
@@ -580,7 +580,7 @@ class TankViewModel(application: Application) : AndroidViewModel(application) {
         stopAllSmartRoutines(sendNeutral = false)
         _uiState.update { it.copy(isPreFlightRunning = true, smartStatusText = "Pre-Flight: 1/5 VBAT ellenőrzés…") }
         smartRoutineJob = viewModelScope.launch {
-            val vbatOk = _uiState.value.calibratedVbat >= 9.5f
+            val vbatOk = _uiState.value.calibratedVbat >= _uiState.value.settings.batteryChemistry.critVolts
             addEvent("PRE-FLIGHT", if (vbatOk) LogLevel.OK else LogLevel.CRIT, "1/5 VBAT = ${String.format(Locale.US, "%.1f", _uiState.value.calibratedVbat)} V")
             delay(650L)
 

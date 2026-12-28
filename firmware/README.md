@@ -7,8 +7,9 @@ Lefordul, a vezérlési logikája PC-n tesztelt, de **valódi hardveren még nem
 
 - Futaba CH1–CH4 mérés és ESC-, toronykimenet hardveres időzítéssel.
 - Bluetooth SPP a meglévő parancsokkal és telemetriával, `TankVass` néven. HC-05 nem kell.
-- VÉSZSTOP visszaigazolással, CH3 kill switch, jelvesztés, beragadt parancs: azonnali 1500 µs, 2 s után kimenettiltás.
-- Leállás után csak elengedett karokkal indul újra.
+- VÉSZSTOP visszaigazolással, CH3 kill switch, jelvesztés, beragadt parancs: azonnali, folyamatos 1500 µs.
+- Leállás vagy a hajtás bekapcsolása után csak semleges parancs után indul, RC-ről és appból is.
+- A logika kap előbb tápot: az ESC-k már stabil 1500 µs mellett kapcsolhatók be. A bal INA226 figyeli a hajtásakkut.
 - Tolatás előre menet után csak 2 s semleges után (ESC-függő, állítható).
 - Oldalanként legfeljebb 60% kimenet, amíg a motor KV-ja ismeretlen (`OUTPUT_CEILING_PCT`).
 - Lefagyáskor a watchdog újraindít; ehhez kell a 74HCT125 `/OE` külső felhúzása.

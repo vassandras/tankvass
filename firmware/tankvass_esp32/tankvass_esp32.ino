@@ -23,12 +23,11 @@ static float vbat = 0.0f, vmin = 0.0f; // 0 = nincs meres
 static void writePulse(int pin, int us) { ledcWrite(pin, (uint32_t)us * (1UL << PWM_BITS) / (1000000UL / PWM_HZ)); }
 
 static void applyOutputs(const control::Outputs &o) {
-  if (!o.enabled) digitalWrite(pins::OUTPUT_DISABLE, HIGH);
   writePulse(pins::ESC_LEFT, o.left);
   writePulse(pins::ESC_RIGHT, o.right);
   writePulse(pins::TURRET, o.turret);
   writePulse(pins::SPINDLE, o.spindle);
-  if (o.enabled) digitalWrite(pins::OUTPUT_DISABLE, LOW);
+  digitalWrite(pins::OUTPUT_DISABLE, LOW); // Elso semleges impulzusok utan; setup() es reset tiltja
 }
 
 // Kulon, magas prioritasu feladat: a Bluetooth es az I2C nem tarthatja fel.
@@ -49,13 +48,14 @@ static void controlTask(void *) {
   }
 }
 
-static float readBusVolts(uint8_t addr) {
+static bool readBusVolts(uint8_t addr, float &volts) {
   Wire.beginTransmission(addr);
   Wire.write(0x02); // INA226 bus voltage, 1,25 mV / bit
-  if (Wire.endTransmission(false) != 0 || Wire.requestFrom(addr, (uint8_t)2) != 2) return 0.0f;
+  if (Wire.endTransmission(false) != 0 || Wire.requestFrom(addr, (uint8_t)2) != 2) return false;
   uint16_t raw = Wire.read() << 8;
   raw |= Wire.read();
-  return raw * 0.00125f;
+  volts = raw * 0.00125f;
+  return true;
 }
 
 static void sendTelemetry(uint32_t nowMs) {
@@ -67,12 +67,15 @@ static void sendTelemetry(uint32_t nowMs) {
     rateCount = count;
     rateMs = nowMs;
   }
-  float v = readBusVolts(config::INA226_LEFT_ADDR);
-  vbat = v > 0.0f && vbat > 0.0f ? vbat * 0.85f + v * 0.15f : v;
-  if (vbat > 3.0f && (vmin == 0.0f || vbat < vmin)) vmin = vbat;
+  float v = 0.0f;
+  bool measured = readBusVolts(config::INA226_LEFT_ADDR, v);
+  if (v < config::DRIVE_OFF_VOLTS) vbat = 0.0f; // Nincs meres vagy ki van kapcsolva a hajtas
+  else vbat = vbat > 0.0f ? vbat * 0.85f + v * 0.15f : v;
+  if (vbat > 0.0f && (vmin == 0.0f || vbat < vmin)) vmin = vbat;
   float vcc = analogReadMilliVolts(pins::SENSE_5V) * 2 / 1000.0f;
 
   portENTER_CRITICAL(&stateMux);
+  if (measured) controller.setDriveVolts(v, nowMs);
   control::RcInput rc = lastRc;
   control::Outputs out = lastOut;
   bool estop = controller.estop();
@@ -90,7 +93,7 @@ static void sendTelemetry(uint32_t nowMs) {
 }
 
 void setup() {
-  // Eloszor a tiltas, es csak ervenyes semleges jel utan johet engedelyezes
+  // Eloszor a tiltas, es csak beallitott semleges jel utan johet engedelyezes
   digitalWrite(pins::OUTPUT_DISABLE, HIGH);
   pinMode(pins::OUTPUT_DISABLE, OUTPUT);
   digitalWrite(pins::OUTPUT_DISABLE, HIGH);
@@ -101,7 +104,6 @@ void setup() {
   rcCapture.begin();
   Wire.begin(pins::I2C_SDA, pins::I2C_SCL, 400000);
   Wire.setTimeOut(5);
-  bt.begin(config::BT_NAME);
 
   esp_task_wdt_config_t wdt = {};
   wdt.timeout_ms = config::TASK_WATCHDOG_MS;
@@ -110,6 +112,8 @@ void setup() {
   if (err == ESP_ERR_INVALID_STATE) err = esp_task_wdt_init(&wdt);
   ESP_ERROR_CHECK(err);
   if (xTaskCreatePinnedToCore(controlTask, "control", 4096, nullptr, configMAX_PRIORITIES - 5, nullptr, 1) != pdPASS) abort();
+  // A lassu Bluetooth-indulas elott mar stabil semleges jel megy az ESC-kre
+  bt.begin(config::BT_NAME);
 }
 
 void loop() {
