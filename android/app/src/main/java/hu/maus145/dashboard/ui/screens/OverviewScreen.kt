@@ -153,7 +153,7 @@ fun OverviewScreen(
                         modifier = Modifier.align(Alignment.BottomStart).padding(6.dp)
                     )
                     SubsystemPill(
-                        label = "12V Hajtás",
+                        label = "Hajtás",
                         color = if (voltageOk) mausColors.positive else mausColors.error,
                         modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp)
                     )
@@ -226,6 +226,12 @@ fun OverviewScreen(
                             color = if (telemetry.failSafeCount > 0) mausColors.warning else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
+
+                    Text(
+                        text = "Áram B/J: ${formatReading(telemetry.leftAmps)} / ${formatReading(telemetry.rightAmps)} A" +
+                            " • Hajtás hő: ${formatReading(telemetry.driveTempC)} °C",
+                        style = TabularTelemetryStyle.copy(fontSize = 12.sp)
+                    )
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -347,3 +353,7 @@ private fun SubsystemPill(label: String, color: Color, modifier: Modifier = Modi
         )
     }
 }
+
+/** Hiányzó szenzornál kötőjel, mert akkor az adott védelem sem működik. */
+private fun formatReading(value: Float?): String =
+    if (value == null) "–" else String.format(Locale.forLanguageTag("hu-HU"), "%.1f", value)

@@ -219,6 +219,42 @@ static void parserResyncsAfterNoise() {
     if (p.push((uint8_t)b)) { frames++; CHECK(p.size() == 4 && p.data()[1] == 202); }
   CHECK(frames == 2);
 }
+static void sustainedOvercurrentStops() {
+  for (int side = 0; side < 2; side++) {
+    Rig r;
+    r.rc.us[0] = 2000;
+    auto feed = [&](float amps, int ms) {
+      for (int i = 0; i < ms; i += 50) { r.c.setCurrent(side, amps, r.t); r.c.setCurrent(1 - side, 5, r.t); r.run(50); }
+    };
+    feed(25, 2000);
+    for (int i = 0; i < 5; i++) { feed(80, 400); feed(10, 100); } // Rovid indulasi csucs
+    CHECK(!r.c.estop() && r.o.left > NEUTRAL);
+    feed(-31, 700); // Forditva bekotott sonttel is
+    CHECK(r.stopped() && r.c.stopReason() == StopReason::OVERCURRENT);
+    r.send({255, 202, 1, 254});
+    CHECK(r.c.stopReason() == StopReason::OVERCURRENT);
+    r.send({255, 202, 0, 254});
+    CHECK(!r.c.estop());
+  }
+}
+static void lostCurrentSensorStops() {
+  Rig r;
+  r.c.setCurrent(1, 5, r.t);
+  r.run(900);
+  CHECK(!r.c.estop());
+  r.run(200);
+  CHECK(r.c.stopReason() == StopReason::CURRENT_SENSOR_LOST);
+}
+static void overheatStopsUntilCool() {
+  Rig r;
+  r.c.setDriveTemperature(69);
+  CHECK(!r.c.estop());
+  r.c.setDriveTemperature(71);
+  CHECK(r.c.stopReason() == StopReason::OVERHEAT);
+  r.send({255, 202, 0, 254});
+  r.c.setDriveTemperature(71);
+  CHECK(r.c.estop());
+}
 static void onlyFirstPhoneIsAccepted() {
   PhoneGate g;
   CHECK(g.pairingOpen() && !g.isOwner(0) && !g.isOwner(7));
@@ -257,8 +293,11 @@ int main() {
   drivePowerUpHoldsNeutralUntilCommandReleased();
   killedAppCommandNeedsRelease();
   parserResyncsAfterNoise();
+  sustainedOvercurrentStops();
+  lostCurrentSensorStops();
+  overheatStopsUntilCool();
   onlyFirstPhoneIsAccepted();
   survivesMillisWrap();
-  printf(failures ? "SIKERTELEN: %d hiba\n" : "SIKERES: 18 teszt\n", failures);
+  printf(failures ? "SIKERTELEN: %d hiba\n" : "SIKERES: 21 teszt\n", failures);
   return failures != 0;
 }

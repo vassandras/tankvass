@@ -139,5 +139,19 @@ data class TelemetrySnapshot(
     val mcuTempC: Int = 31,
     val rxHz: Int = 50,
     /** Vezérlő oldali VÉSZSTOP visszaigazolás (`E:`); `null`, ha a firmware nem küldi. */
-    val estopActive: Boolean? = null
+    val estopActive: Boolean? = null,
+    val stopReason: StopReason? = null,
+    /** Oldalankénti áram és a legmelegebb hajtásszenzor; `null`, ha nincs mérés. */
+    val leftAmps: Float? = null,
+    val rightAmps: Float? = null,
+    val driveTempC: Float? = null
 )
+
+/** A firmware `F:` mezője (`control.h`, StopReason). */
+enum class StopReason(val code: Int, val displayName: String) {
+    LINK_LOST(1, "megszakadt a kapcsolat"),
+    APP(2, "az appból leállítva"),
+    OVERCURRENT(3, "túl nagy motoráram"),
+    OVERHEAT(4, "túlmelegedett a hajtás"),
+    CURRENT_SENSOR_LOST(5, "kiesett az árammérő")
+}

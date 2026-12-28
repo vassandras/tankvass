@@ -13,17 +13,22 @@ Lefordul, a vezérlési logikája PC-n tesztelt, de **valódi hardveren még nem
 - Tolatás előre menet után csak 2 s semleges után (ESC-függő, állítható).
 - Oldalanként legfeljebb 60% kimenet, amíg a motor KV-ja ismeretlen (`OUTPUT_CEILING_PCT`).
 - Egyetlen telefon vezérelheti: az első csatlakozó. Telefoncsere vagy a párosítás törlése után az ESP32 BOOT gombját 3 s-ig nyomva kell tartani.
+- Oldalanként mért áram: 30 A felett 0,5 s után leállás. Leáll akkor is, ha egy már működő árammérő kiesik.
+- A legmelegebb DS18B20 70 °C felett leállít. Az áram- és hőhatár óvatos kezdőérték, az ESC valódi határa ismeretlen.
+- Áram- vagy hőleállás az appból oldható fel, telefon nélkül újraindítással.
+- **Bekötetlen szenzorral elindul, de az adott védelem nélkül.** Az app ilyenkor kötőjelet mutat.
 - Lefagyáskor a watchdog újraindít; ehhez kell a 74HCT125 `/OE` külső felhúzása.
 
 ## Mi hiányzik
 
-- Hang, áram-, hő- és fordulatmérés, túláramvédelem. A bal INA226-ról csak a feszültséget olvassa.
+- Hang, fordulatmérés, dőlés- és toronyszög-mérés.
 - A löveg-orsó tiltva van, amíg a végállások nincsenek bekötve.
 - ESC-tanítás az appból, vezeték nélküli frissítés.
 
 ## Fordítás
 
 ```
+arduino-cli lib install OneWire DallasTemperature
 arduino-cli compile --fqbn esp32:esp32:esp32:PartitionScheme=min_spiffs firmware/tankvass_esp32
 g++ -std=c++17 firmware/tests/control_test.cpp -o control_test && ./control_test
 ```

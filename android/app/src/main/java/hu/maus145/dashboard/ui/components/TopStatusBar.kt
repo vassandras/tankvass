@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import hu.maus145.dashboard.domain.BatteryChemistry
 import hu.maus145.dashboard.domain.VminAlarmLevel
+import hu.maus145.dashboard.protocol.StopReason
 import hu.maus145.dashboard.ui.theme.LocalMausColors
 import hu.maus145.dashboard.ui.theme.TabularTelemetryStyle
 import java.util.Locale
@@ -52,10 +53,11 @@ data class TopBarUiState(
     val vminVolts: Float = 11.8f,
     val batteryPercent: Int = 93,
     val vminAlarm: VminAlarmLevel = VminAlarmLevel.OK,
-    val batteryChemistry: BatteryChemistry = BatteryChemistry.LIPO_3S,
+    val batteryChemistry: BatteryChemistry = BatteryChemistry.LIPO_2S,
     val gndOk: Boolean = true,
     val isEstopActive: Boolean = false,
     val isEstopUnconfirmed: Boolean = false,
+    val stopReason: StopReason? = null,
     val darkTheme: Boolean = true
 )
 
@@ -200,6 +202,8 @@ fun TopStatusBar(
                         Text(
                             text = if (state.isEstopUnconfirmed) {
                                 "VÉSZSTOP: NINCS VISSZAIGAZOLÁS!"
+                            } else if (state.stopReason != null) {
+                                "VÉSZSTOP: ${state.stopReason.displayName}"
                             } else {
                                 "VÉSZSTOP AKTÍV (1500 µs)"
                             },

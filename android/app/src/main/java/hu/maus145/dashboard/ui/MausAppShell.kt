@@ -140,6 +140,7 @@ fun MausAppShell(
         isEstopUnconfirmed = uiState.isEstopActive &&
             uiState.transportMode == TransportMode.HC05_LIVE &&
             uiState.telemetry.estopActive != true,
+        stopReason = uiState.telemetry.stopReason,
         darkTheme = uiState.settings.darkTheme
     )
 

@@ -47,6 +47,22 @@ class TelemetryParserTest {
     }
 
     @Test
+    fun parseLine_driveSensorsAndStopReason() {
+        val base = "T:1500,1500,1500,1500;M:1500,1500;V:7.9;VMIN:7.4;S:25;B:1;FS:1;E:1"
+        val full = TelemetryParser.parseLine("$base;F:3;I:31.2,-;MT:48.5")!!
+        assertEquals(StopReason.OVERCURRENT, full.stopReason)
+        assertEquals(31.2f, full.leftAmps!!, 0.01f)
+        assertNull(full.rightAmps)
+        assertEquals(48.5f, full.driveTempC!!, 0.01f)
+
+        val old = TelemetryParser.parseLine(base)!!
+        assertNull(old.stopReason)
+        assertNull(old.leftAmps)
+        assertNull(old.driveTempC)
+        assertNull(TelemetryParser.parseLine("$base;F:0")!!.stopReason)
+    }
+
+    @Test
     fun parseLine_rejectsMalformedOrPartialLinesWithoutThrowing() {
         assertNull(TelemetryParser.parseLine(""))
         assertNull(TelemetryParser.parseLine("T:1500,1500;M:1500,1500;V:12.4"))

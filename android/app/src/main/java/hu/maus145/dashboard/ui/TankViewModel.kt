@@ -60,9 +60,9 @@ data class TankUiState(
     val settings: PersistedAppSettings = PersistedAppSettings(),
     val transportMode: TransportMode = TransportMode.SIMULATOR,
     val health: ConnectionHealth = ConnectionHealth(),
-    val telemetry: TelemetrySnapshot = TelemetrySnapshot(1500, 1500, 1500, 1500, 1500, 1500, 12.4f, 11.8f, 25, 1, 0),
-    val calibratedVbat: Float = 12.4f,
-    val calibratedVmin: Float = 11.8f,
+    val telemetry: TelemetrySnapshot = TelemetrySnapshot(1500, 1500, 1500, 1500, 1500, 1500, 8.4f, 8.0f, 25, 1, 0),
+    val calibratedVbat: Float = 8.4f,
+    val calibratedVmin: Float = 8.0f,
     val batteryPercent: Int = 93,
     val vminAlarm: VminAlarmLevel = VminAlarmLevel.OK,
     val isEstopActive: Boolean = false,
@@ -313,7 +313,7 @@ class TankViewModel(application: Application) : AndroidViewModel(application) {
                         bluetoothTransport.sendFrame(MausProtocol.encodeSystem(SystemCommand.RELEASE_ESTOP))
                     EstopAction.LATCH_UI -> {
                         triggerEstop()
-                        addEvent("VÉSZSTOP", LogLevel.CRIT, "A vezérlő Fail-Safe állapotban van.")
+                        addEvent("VÉSZSTOP", LogLevel.CRIT, "A vezérlő leállt: ${bluetoothTransport.telemetry.value.stopReason?.displayName ?: "Fail-Safe"}.")
                     }
                     EstopAction.NONE -> Unit
                 }

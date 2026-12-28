@@ -5,6 +5,7 @@
 #include "phone_link.h"
 #include "protocol.h"
 #include "rc_capture.h"
+#include "sensors.h"
 
 static constexpr int PWM_HZ = 50;
 static constexpr int PWM_BITS = 16;
@@ -16,6 +17,7 @@ static portMUX_TYPE stateMux = portMUX_INITIALIZER_UNLOCKED;
 static control::Controller controller;
 static control::RcInput lastRc;
 static control::Outputs lastOut;
+static float driveVolts = 0.0f, amps[2] = {NAN, NAN}, driveCelsius = NAN; // stateMux vedi
 
 static float vbat = 0.0f, vmin = 0.0f; // 0 = nincs meres
 static volatile bool vminReset = false;
@@ -48,14 +50,45 @@ static void controlTask(void *) {
   }
 }
 
-static bool readBusVolts(uint8_t addr, float &volts) {
-  Wire.beginTransmission(addr);
-  Wire.write(0x02); // INA226 bus voltage, 1,25 mV / bit
-  if (Wire.endTransmission(false) != 0 || Wire.requestFrom(addr, (uint8_t)2) != 2) return false;
-  uint16_t raw = Wire.read() << 8;
-  raw |= Wire.read();
-  volts = raw * 0.00125f;
-  return true;
+// Kulon feladat, hogy a lassu Bluetooth-kuldes ne tartsa fel a tularamvedelmet.
+static void sensorTask(void *) {
+  static Ina226 ina[2] = {Ina226(config::INA226_LEFT_ADDR), Ina226(config::INA226_RIGHT_ADDR)};
+  static DriveTemperature temperature;
+  for (Ina226 &sensor : ina) sensor.begin();
+  temperature.begin();
+  uint32_t temperatureMs = millis();
+  TickType_t wake = xTaskGetTickCount();
+  for (;;) {
+    vTaskDelayUntil(&wake, pdMS_TO_TICKS(config::CURRENT_PERIOD_MS));
+    float a[2] = {}, v = 0.0f, t = 0.0f;
+    bool ampsOk[2] = {ina[0].readAmps(a[0]), ina[1].readAmps(a[1])};
+    bool voltsOk = ina[0].readVolts(v);
+    bool temperatureDue = millis() - temperatureMs >= config::TEMPERATURE_PERIOD_MS;
+    bool temperatureOk = false;
+    if (temperatureDue) {
+      temperatureMs = millis();
+      temperatureOk = temperature.readHottest(t);
+    }
+
+    portENTER_CRITICAL(&stateMux);
+    uint32_t nowMs = millis();
+    for (int i = 0; i < 2; i++) {
+      if (ampsOk[i]) controller.setCurrent(i, a[i], nowMs);
+      amps[i] = ampsOk[i] ? a[i] : NAN;
+    }
+    if (voltsOk) controller.setDriveVolts(v, nowMs);
+    driveVolts = voltsOk ? v : 0.0f;
+    if (temperatureOk) controller.setDriveTemperature(t);
+    if (temperatureDue) driveCelsius = temperatureOk ? t : NAN;
+    portEXIT_CRITICAL(&stateMux);
+  }
+}
+
+// Hianyzo meres helyett "-"
+static const char *number(char (&buf)[12], float value) {
+  if (isnan(value)) return "-";
+  snprintf(buf, sizeof buf, "%.1f", value);
+  return buf;
 }
 
 static void sendTelemetry(uint32_t nowMs) {
@@ -67,8 +100,15 @@ static void sendTelemetry(uint32_t nowMs) {
     rateCount = count;
     rateMs = nowMs;
   }
-  float v = 0.0f;
-  bool measured = readBusVolts(config::INA226_LEFT_ADDR, v);
+  portENTER_CRITICAL(&stateMux);
+  float v = driveVolts, left = amps[0], right = amps[1], celsius = driveCelsius;
+  control::RcInput rc = lastRc;
+  control::Outputs out = lastOut;
+  int stop = (int)controller.stopReason();
+  unsigned fs = controller.failSafeCount();
+  int slew = controller.slew(), pos = controller.soundPos();
+  portEXIT_CRITICAL(&stateMux);
+
   if (v < config::DRIVE_OFF_VOLTS) vbat = 0.0f; // Nincs meres vagy ki van kapcsolva a hajtas
   else vbat = vbat > 0.0f ? vbat * 0.85f + v * 0.15f : v;
   if (vminReset) {
@@ -78,20 +118,12 @@ static void sendTelemetry(uint32_t nowMs) {
   if (vbat > 0.0f && (vmin == 0.0f || vbat < vmin)) vmin = vbat;
   float vcc = analogReadMilliVolts(pins::SENSE_5V) * 2 / 1000.0f;
 
-  portENTER_CRITICAL(&stateMux);
-  if (measured) controller.setDriveVolts(v, nowMs);
-  control::RcInput rc = lastRc;
-  control::Outputs out = lastOut;
-  bool estop = controller.estop();
-  unsigned fs = controller.failSafeCount();
-  int slew = controller.slew(), pos = controller.soundPos();
-  portEXIT_CRITICAL(&stateMux);
-
-  char line[160];
+  char line[200], l[12], r[12], t[12];
   int n = snprintf(line, sizeof line,
-                   "T:%d,%d,%d,%d;M:%d,%d;V:%.1f;VMIN:%.1f;S:%d;B:%d;FS:%u;E:%d;VCC:%.2f;TMP:%d;HZ:%d\r\n",
+                   "T:%d,%d,%d,%d;M:%d,%d;V:%.1f;VMIN:%.1f;S:%d;B:%d;FS:%u;E:%d;VCC:%.2f;TMP:%d;HZ:%d;F:%d;I:%s,%s;MT:%s\r\n",
                    rc.us[0], rc.us[1], rc.us[2], rc.us[3], out.left, out.right, vbat, vmin, slew, pos, fs,
-                   estop ? 1 : 0, vcc, (int)temperatureRead(), rxHz);
+                   stop != 0 ? 1 : 0, vcc, (int)temperatureRead(), rxHz, stop, number(l, left), number(r, right),
+                   number(t, celsius));
   phone.send(line, n);
 }
 
@@ -122,6 +154,7 @@ void setup() {
   if (err == ESP_ERR_INVALID_STATE) err = esp_task_wdt_init(&wdt);
   ESP_ERROR_CHECK(err);
   if (xTaskCreatePinnedToCore(controlTask, "control", 4096, nullptr, configMAX_PRIORITIES - 5, nullptr, 1) != pdPASS) abort();
+  if (xTaskCreatePinnedToCore(sensorTask, "sensors", 4096, nullptr, 2, nullptr, 1) != pdPASS) abort();
   // A lassu Bluetooth-indulas elott mar stabil semleges jel megy az ESC-kre
   phone.begin(onFrame);
 }

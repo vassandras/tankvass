@@ -8,6 +8,8 @@ package hu.maus145.dashboard.protocol
  */
 object TelemetryParser {
 
+    private fun String?.toReading(): Float? = this?.trim()?.toFloatOrNull()?.takeIf { it.isFinite() }
+
     fun parseLine(rawLine: String): TelemetrySnapshot? {
         val line = rawLine.trim()
         if (line.isEmpty()) return null
@@ -50,6 +52,8 @@ object TelemetryParser {
             else -> null
         }
 
+        val amps = fields["I"]?.split(',')
+
         return TelemetrySnapshot(
             ch1Us = ch1,
             ch2Us = ch2,
@@ -65,7 +69,11 @@ object TelemetryParser {
             vccVolts = vcc,
             mcuTempC = mcuTemp,
             rxHz = rxHz,
-            estopActive = estopActive
+            estopActive = estopActive,
+            stopReason = fields["F"]?.toIntOrNull()?.let { code -> StopReason.entries.find { it.code == code } },
+            leftAmps = amps?.getOrNull(0).toReading(),
+            rightAmps = amps?.getOrNull(1).toReading(),
+            driveTempC = fields["MT"].toReading()
         )
     }
 }

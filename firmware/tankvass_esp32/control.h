@@ -24,6 +24,9 @@ struct Outputs {
   int left = NEUTRAL, right = NEUTRAL, turret = NEUTRAL, spindle = NEUTRAL;
 };
 
+// A telemetria F: mezoje; az app StopReason tipusaval egyezik
+enum class StopReason : uint8_t { NONE = 0, LINK_LOST = 1, APP = 2, OVERCURRENT = 3, OVERHEAT = 4, CURRENT_SENSOR_LOST = 5 };
+
 struct Tuning {
   bool singleStick = true, swapSticks = false, revLeft = false, revRight = false, softKill = false;
   int trim1 = 0, trim2 = 0, deadband = 25, maxSpeed = 35, mixRatio = 65, slew = 25;
@@ -74,7 +77,7 @@ public:
       tuning_.slew = clampi(f[7], 1, 100);
       tuning_.ch4Turret = (f[8] >> 4) == 1;
     } else if (n == 7 && f[1] == protocol::TESTER) {
-      if (estop_ && f[2] != 0) return;
+      if (estop() && f[2] != 0) return;
       direct_ = false;
       testerMode_ = clampi(f[2], 0, 3);
       testerTarget_ = clampi(f[3], 0, 4);
@@ -82,14 +85,14 @@ public:
       sweepSpeed_ = clampi(f[5], 1, 100);
       if (testerTarget_ == 4 && testerMode_ == 3) testerMode_ = 1; // R02: a torony nem sopor
     } else if (n == 5 && f[1] == protocol::SOUND) {
-      if (estop_ && f[3] != 0) return;
+      if (estop() && f[3] != 0) return;
       soundPos_ = clampi(f[2], 1, 12);
       soundHold_ = f[3] == 2;
     } else if (n == 4 && f[1] == protocol::SYSTEM) {
-      if (f[2] == 0) estop_ = false;
-      if (f[2] == 1) latchEstop();
+      if (f[2] == 0) reason_ = StopReason::NONE;
+      if (f[2] == 1) latchEstop(StopReason::APP);
     } else if (n == 6 && f[1] == protocol::DIRECT_DRIVE) {
-      if (estop_) return;
+      if (estop()) return;
       testerMode_ = 0;
       direct_ = true;
       lastDirectMs_ = nowMs;
@@ -106,6 +109,25 @@ public:
     driveOn_ = on;
   }
 
+  // side: 0 = bal, 1 = jobb. Csak sikeres olvasaskor hivando.
+  void setCurrent(int side, float amps, uint32_t nowMs) {
+    CurrentWatch &w = current_[side];
+    w.seen = true;
+    w.lastMs = nowMs;
+    if (fabsf(amps) <= config::MAX_AMPS_PER_SIDE) {
+      w.over = false;
+    } else if (!w.over) {
+      w.over = true;
+      w.overSinceMs = nowMs;
+    } else if (nowMs - w.overSinceMs >= config::OVERCURRENT_MS) {
+      latchEstop(StopReason::OVERCURRENT);
+    }
+  }
+
+  void setDriveTemperature(float celsius) {
+    if (celsius > config::MAX_DRIVE_CELSIUS) latchEstop(StopReason::OVERHEAT);
+  }
+
   Outputs step(const RcInput &rc, uint32_t nowMs) {
     float dt = started_ ? (nowMs - lastStepMs_) / 1000.0f : 0.0f;
     if (dt > 0.05f) dt = 0.05f; // Akadozas utan se ugorjon a rampa
@@ -116,13 +138,15 @@ public:
     // R01: teszt es tartott hang alatt barmely keret eletjel, Direct Drive-hoz friss 203-as keret kell.
     bool linkLost = nowMs - lastFrameMs_ > config::LINK_TIMEOUT_MS;
     bool directStale = nowMs - lastDirectMs_ > config::LINK_TIMEOUT_MS;
-    if ((linkLost && (testerMode_ != 0 || soundHold_)) || (direct_ && directStale)) latchEstop();
+    if ((linkLost && (testerMode_ != 0 || soundHold_)) || (direct_ && directStale)) latchEstop(StopReason::LINK_LOST);
+    for (const CurrentWatch &w : current_)
+      if (w.seen && nowMs - w.lastMs > config::CURRENT_LOST_MS) latchEstop(StopReason::CURRENT_SENSOR_LOST);
 
     bool rcOk = rc.alive[0] && rc.alive[1] && rc.alive[2];
     if (rcOk) rcSeen_ = true;
     bool killed = rc.alive[2] && rc.us[2] < KILL_BELOW;
     // Vevo nelkul (padteszt) az app vezerelhet; ha mar volt vevo, a kiesese mindent leallit.
-    bool safe = estop_ || tuning_.softKill || killed || (rcSeen_ && !rcOk);
+    bool safe = estop() || tuning_.softKill || killed || (rcSeen_ && !rcOk);
     if (nowMs - armStartMs_ >= config::ARM_NEUTRAL_MS) armed_ = true;
     // Leallaskor is folyamatos 1500 us megy ki: a jelvesztesre adott ESC-valasz ismeretlen.
     if (safe || !armed_ || !driveOn_) {
@@ -158,18 +182,27 @@ public:
     return publish(turret);
   }
 
-  bool estop() const { return estop_; }
+  bool estop() const { return reason_ != StopReason::NONE; }
+  StopReason stopReason() const { return reason_; }
   uint32_t failSafeCount() const { return failSafes_; }
   int slew() const { return tuning_.slew; }
   int soundPos() const { return soundPos_; }
   bool soundHold() const { return soundHold_; }
 
 private:
+  struct CurrentWatch {
+    bool seen = false, over = false;
+    uint32_t lastMs = 0, overSinceMs = 0;
+  };
+
   static bool nearNeutral(int us) { return us >= NEUTRAL - STICK_NEUTRAL_WINDOW && us <= NEUTRAL + STICK_NEUTRAL_WINDOW; }
 
-  void latchEstop() {
-    if (!estop_) failSafes_++;
-    estop_ = true;
+  // Az elso ok marad meg a feloldasig
+  void latchEstop(StopReason reason) {
+    if (!estop()) {
+      failSafes_++;
+      reason_ = reason;
+    }
     testerMode_ = 0;
     direct_ = false;
     soundHold_ = false;
@@ -215,7 +248,9 @@ private:
   Tuning tuning_;
   Track left_, right_;
   Outputs out_;
-  bool started_ = false, estop_ = false, direct_ = false, soundHold_ = false;
+  CurrentWatch current_[2];
+  StopReason reason_ = StopReason::NONE;
+  bool started_ = false, direct_ = false, soundHold_ = false;
   bool rcSeen_ = false, released_ = false, armed_ = false, driveOn_ = true;
   int testerMode_ = 0, testerTarget_ = 0, testerUs_ = NEUTRAL, sweepSpeed_ = 40;
   int directLeft_ = NEUTRAL, directRight_ = NEUTRAL, directTurret_ = NEUTRAL, soundPos_ = 1;

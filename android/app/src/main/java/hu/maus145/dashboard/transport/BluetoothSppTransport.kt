@@ -47,7 +47,7 @@ class BluetoothSppTransport(
     override val health: StateFlow<ConnectionHealth> = _health.asStateFlow()
 
     private val _telemetry = MutableStateFlow(
-        TelemetrySnapshot(1500, 1500, 1500, 1500, 1500, 1500, 12.4f, 12.4f, 25, 1, 0)
+        TelemetrySnapshot(1500, 1500, 1500, 1500, 1500, 1500, 0f, 0f, 25, 1, 0)
     )
     override val telemetry: StateFlow<TelemetrySnapshot> = _telemetry.asStateFlow()
 
@@ -108,7 +108,7 @@ class BluetoothSppTransport(
             socket = activeSocket
             outputStream = activeSocket.outputStream
             lastPacketTimeMs = System.currentTimeMillis()
-            _telemetry.update { it.copy(estopActive = null) } // Előző kapcsolat visszaigazolása nem érvényes
+            _telemetry.update { it.copy(estopActive = null, stopReason = null) } // Előző kapcsolat visszaigazolása nem érvényes
 
             _health.value = ConnectionHealth(
                 mode = TransportMode.HC05_LIVE,

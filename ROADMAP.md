@@ -94,7 +94,7 @@ A lezárt kiadások története a [CHANGELOG.md](file:///e:/Dev/AppVass/CHANGELO
 
 - `[~]` **`D19` — ESP32 saját hanggal (`2026-12-28`, felhasználói döntés):** Az eredeti ESP32 (WROOM-32) kiváltja az Arduinót, a HC-05-öt és a Benedinit. Az Arduinóra, HC-05-re és Benedinire vonatkozó korábbi pontokat ez felülírja.
   - `[x]` Firmware alapjai (`firmware/tankvass_esp32`): RC, ESC, Bluetooth, biztonsági leállítás; PC-s tesztek és fordítás zöld.
-  - `[ ]` Padteszt valódi hardveren, szenzorok, túláramvédelem, saját hang, app igazítása.
+  - `[ ]` Padteszt valódi hardveren, fordulat- és helyzetszenzorok, saját hang, app igazítása.
 
 ---
 
