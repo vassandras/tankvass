@@ -2,6 +2,7 @@ package hu.maus145.dashboard.ui.components
 
 import android.annotation.SuppressLint
 import android.graphics.Color
+import android.view.ViewGroup
 import android.webkit.JavascriptInterface
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
@@ -116,6 +117,8 @@ fun TankScene(state: TankSceneState, modifier: Modifier = Modifier) {
             factory = { context ->
                 WebView(context).apply {
                     state.webView = this
+                    // Enélkül WRAP_CONTENT lenne, és a WebView 0 magasságú lapot adna: a modell sosem rajzolódna ki
+                    layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
                     setBackgroundColor(Color.TRANSPARENT)
                     isVerticalScrollBarEnabled = false
                     isHorizontalScrollBarEnabled = false
