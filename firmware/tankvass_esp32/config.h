@@ -1,0 +1,32 @@
+#pragma once
+#include <stdint.h>
+
+// Labkiosztas: eredeti ESP32 (WROOM-32). Hardveren meg nem igazolt terv, 2026-12-28.
+namespace pins {
+constexpr int RC[4] = {34, 35, 33, 27}; // Futaba CH1..CH4, BSS138 szintilleszton at
+constexpr int ESC_LEFT = 25;            // 74HCT125-on at
+constexpr int ESC_RIGHT = 26;
+constexpr int TURRET = 23;
+constexpr int SPINDLE = 13;
+constexpr int OUTPUT_DISABLE = 4;       // 74HCT125 /OE: LOW = engedelyezve, kulso felhuzassal
+constexpr int I2C_SDA = 21;
+constexpr int I2C_SCL = 22;
+constexpr int SENSE_5V = 32;            // 10k + 10k oszto
+}
+
+namespace config {
+constexpr char BT_NAME[] = "TankVass";
+constexpr uint8_t INA226_LEFT_ADDR = 0x40;
+
+constexpr uint32_t CONTROL_PERIOD_MS = 10;
+constexpr uint32_t TELEMETRY_PERIOD_MS = 100;
+constexpr uint32_t TASK_WATCHDOG_MS = 500;
+
+constexpr uint32_t LINK_TIMEOUT_MS = 500;       // App eletjel / friss Direct Drive
+constexpr uint32_t RC_TIMEOUT_MS = 500;
+
+// ESC-fuggo ertekek: padteszten kell igazolni!
+constexpr uint32_t REVERSE_NEUTRAL_HOLD_MS = 1000; // Ennyi semleges kell elore utan a tolatashoz
+constexpr uint32_t DISABLE_AFTER_SAFE_MS = 2000;   // Biztonsagi allapotban ennyi semleges utan tilt az /OE
+constexpr uint32_t ARM_NEUTRAL_MS = 1000;          // Engedelyezes utan ennyi semleges az ESC-nek
+}

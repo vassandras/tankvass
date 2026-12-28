@@ -27,3 +27,24 @@ jobs:
         with:
           name: TankVass-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
+
+  firmware:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Control and safety logic tests
+        run: g++ -std=c++17 -Wall -Wextra -Werror firmware/tests/control_test.cpp -o /tmp/control_test && /tmp/control_test
+      - uses: arduino/setup-arduino-cli@v2
+      - name: Build ESP32 firmware
+        run: |
+          arduino-cli config init
+          arduino-cli config add board_manager.additional_urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli core update-index
+          arduino-cli core install esp32:esp32
+          arduino-cli core list
+          arduino-cli compile --fqbn esp32:esp32:esp32:PartitionScheme=min_spiffs --warnings default --output-dir build/esp32 firmware/tankvass_esp32
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TankVass-esp32-firmware
+          path: build/esp32/*.bin

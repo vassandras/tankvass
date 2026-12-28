@@ -1,0 +1,214 @@
+// g++ -std=c++17 -Wall -Wextra -Werror firmware/tests/control_test.cpp -o control_test && ./control_test
+#include <cstdio>
+#include <cstdlib>
+#include <initializer_list>
+#include <vector>
+#include "../tankvass_esp32/control.h"
+
+using namespace control;
+
+static int failures = 0;
+#define CHECK(c) do { if (!(c)) { printf("  HIBA %s:%d  %s\n", __func__, __LINE__, #c); failures++; } } while (0)
+
+struct Rig {
+  Controller c;
+  RcInput rc;
+  uint32_t t = 0;
+  Outputs o;
+  int minL = 9999, maxL = 0;
+  explicit Rig(bool withRc = true) {
+    for (bool &a : rc.alive) a = withRc;
+    run(1500); // Elesites
+  }
+  void send(std::initializer_list<int> b) {
+    std::vector<uint8_t> v(b.begin(), b.end());
+    c.handleFrame(v.data(), v.size(), t);
+  }
+  void run(int ms) {
+    minL = 9999; maxL = 0;
+    for (int i = 0; i < ms; i += 10) {
+      t += 10;
+      o = c.step(rc, t);
+      if (o.left < minL) minL = o.left;
+      if (o.left > maxL) maxL = o.left;
+    }
+  }
+  void fullSpeed() { send({255, 1, 127, 127, 25, 100, 65, 100, 0, 254}); }
+  bool stopped() const { return o.left == NEUTRAL && o.right == NEUTRAL && o.turret == NEUTRAL; }
+};
+
+static void bootsNeutralAndArmsAfterHold() {
+  Controller c;
+  RcInput rc;
+  for (bool &a : rc.alive) a = true;
+  rc.us[0] = 2000;
+  for (uint32_t t = 10; t < 3000; t += 10) {
+    Outputs o = c.step(rc, t);
+    CHECK(o.left == NEUTRAL && o.right == NEUTRAL); // Bekapcsolaskor kitolt karral sem indul
+  }
+}
+static void drivesAndRespectsMaxSpeed() {
+  Rig r;
+  r.rc.us[0] = 2000;
+  r.run(3000);
+  CHECK(r.o.left == 1675 && r.o.right == 1675); // Gyari 35%
+  r.fullSpeed();
+  r.run(3000);
+  CHECK(r.o.left == 2000);
+}
+static void rampLimitsAcceleration() {
+  Rig r;
+  r.send({255, 1, 127, 127, 25, 100, 65, 25, 0, 254});
+  r.rc.us[0] = 2000;
+  r.run(100);
+  CHECK(r.o.left > 1530 && r.o.left < 1570); // 570 us/s
+}
+static void everyStopIsImmediate() {
+  for (int how = 0; how < 4; how++) {
+    Rig r;
+    r.fullSpeed();
+    r.rc.us[0] = 2000;
+    r.run(2000);
+    CHECK(r.o.left == 2000);
+    if (how == 0) r.send({255, 202, 1, 254});
+    if (how == 1) r.rc.us[2] = 1000;
+    if (how == 2) r.rc.alive[0] = false;
+    if (how == 3) r.send({255, 17, 127, 127, 25, 100, 65, 100, 0, 254});
+    r.run(10);
+    CHECK(r.stopped() && r.o.enabled);
+    r.run(config::DISABLE_AFTER_SAFE_MS + 20);
+    CHECK(r.stopped() && !r.o.enabled);
+  }
+}
+static void restartNeedsReleasedSticks() {
+  Rig r;
+  r.fullSpeed();
+  r.rc.us[0] = 2000;
+  r.run(1000);
+  r.rc.us[2] = 1000;
+  r.run(100);
+  r.rc.us[2] = 1500;
+  r.run(3000);
+  CHECK(r.stopped());
+  r.rc.us[0] = 1500;
+  r.run(20);
+  r.rc.us[0] = 2000;
+  r.run(1000);
+  CHECK(r.o.left == 2000);
+}
+static void reverseWaitsForNeutralHold() {
+  Rig r;
+  r.fullSpeed();
+  r.rc.us[0] = 2000;
+  r.run(1000);
+  r.rc.us[0] = 1000;
+  uint32_t firstNeutral = 0, firstReverse = 0;
+  for (int i = 0; i < 300 && !firstReverse; i++) {
+    r.run(10);
+    if (r.o.left == NEUTRAL && !firstNeutral) firstNeutral = r.t;
+    if (r.o.left < NEUTRAL) firstReverse = r.t;
+  }
+  CHECK(firstNeutral && firstReverse - firstNeutral >= config::REVERSE_NEUTRAL_HOLD_MS - 10);
+  r.run(1000);
+  CHECK(r.o.left == 1000);
+  Rig still; // Allo helyzetbol nincs varakozas, igy helyben fordulhat
+  still.fullSpeed();
+  still.rc.us[1] = 2000;
+  still.run(300);
+  CHECK(still.o.left > NEUTRAL && still.o.right < NEUTRAL);
+}
+static void estopIgnoresCommandsUntilReleased() {
+  Rig r;
+  r.send({255, 202, 1, 254});
+  r.send({255, 202, 1, 254});
+  CHECK(r.c.estop() && r.c.failSafeCount() == 1);
+  r.send({255, 203, 170, 170, 150, 254});
+  r.send({255, 200, 2, 0, 170, 40, 254});
+  r.run(100);
+  CHECK(r.stopped());
+  r.send({255, 202, 0, 254});
+  CHECK(!r.c.estop());
+}
+static void heartbeatDoesNotKeepStaleDriveAlive() {
+  Rig r;
+  for (int i = 0; i < 8; i++) { r.send({255, 203, 165, 165, 150, 254}); r.run(100); }
+  CHECK(r.o.left == 1650);
+  for (int i = 0; i < 3; i++) { r.send({255, 202, 3, 254}); r.run(200); }
+  CHECK(r.stopped() && r.c.estop());
+}
+static void testerNeedsHeartbeat() {
+  Rig r;
+  r.send({255, 200, 2, 1, 160, 40, 254});
+  for (int i = 0; i < 8; i++) { r.send({255, 202, 3, 254}); r.run(250); }
+  CHECK(r.o.left == 1600 && r.o.right == NEUTRAL && !r.c.estop());
+  r.run(520);
+  CHECK(r.stopped() && r.c.estop());
+}
+static void testerOffReturnsControlToRc() {
+  Rig r;
+  r.send({255, 203, 150, 150, 150, 254});
+  r.run(100);
+  r.send({255, 200, 0, 0, 150, 40, 254});
+  r.rc.us[0] = 1500;
+  r.run(20);
+  r.rc.us[0] = 2000;
+  r.run(1000);
+  CHECK(r.o.left > 1600);
+}
+static void turretStaysInSafeRange() {
+  Rig r;
+  r.send({255, 200, 2, 4, 220, 40, 254});
+  r.run(50);
+  CHECK(r.o.turret == TURRET_MAX && r.o.spindle == NEUTRAL);
+  r.send({255, 200, 3, 4, 220, 100, 254});
+  r.run(50);
+  CHECK(r.o.turret == NEUTRAL);
+}
+static void worksWithoutReceiverButLossStopsEverything() {
+  Rig r(false);
+  for (int i = 0; i < 5; i++) { r.send({255, 203, 160, 160, 150, 254}); r.run(100); }
+  CHECK(r.o.left == 1600);
+  Rig s;
+  for (int i = 0; i < 5; i++) { s.send({255, 203, 160, 160, 150, 254}); s.run(100); }
+  for (bool &a : s.rc.alive) a = false;
+  s.send({255, 203, 160, 160, 150, 254});
+  s.run(10);
+  CHECK(s.stopped());
+}
+static void parserResyncsAfterNoise() {
+  protocol::FrameParser p;
+  int frames = 0;
+  for (int b : {7, 254, 255, 202, 255, 202, 1, 254, 255, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 254, 255, 202, 3, 254})
+    if (p.push((uint8_t)b)) { frames++; CHECK(p.size() == 4 && p.data()[1] == 202); }
+  CHECK(frames == 2);
+}
+static void survivesMillisWrap() {
+  Controller c;
+  RcInput rc;
+  for (bool &a : rc.alive) a = true;
+  uint32_t t = 0xFFFFFFFFu - 3000;
+  Outputs o;
+  for (int i = 0; i < 200; i++) o = c.step(rc, t += 10);
+  rc.us[0] = 2000;
+  for (int i = 0; i < 400; i++) o = c.step(rc, t += 10);
+  CHECK(o.left == 1675 && !c.estop());
+}
+
+int main() {
+  bootsNeutralAndArmsAfterHold();
+  drivesAndRespectsMaxSpeed();
+  rampLimitsAcceleration();
+  everyStopIsImmediate();
+  restartNeedsReleasedSticks();
+  reverseWaitsForNeutralHold();
+  estopIgnoresCommandsUntilReleased();
+  heartbeatDoesNotKeepStaleDriveAlive();
+  testerNeedsHeartbeat();
+  testerOffReturnsControlToRc();
+  turretStaysInSafeRange();
+  worksWithoutReceiverButLossStopsEverything();
+  parserResyncsAfterNoise();
+  survivesMillisWrap();
+  printf(failures ? "SIKERTELEN: %d hiba\n" : "SIKERES: 14 teszt\n", failures);
+  return failures != 0;
+}

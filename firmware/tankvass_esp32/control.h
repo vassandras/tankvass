@@ -1,0 +1,220 @@
+#pragma once
+#include <math.h>
+#include <stddef.h>
+#include <stdint.h>
+#include "config.h"
+#include "protocol.h"
+
+// Hardverfuggetlen vezerlesi es biztonsagi logika. PC-n tesztelve: firmware/tests/control_test.cpp
+namespace control {
+constexpr int NEUTRAL = 1500;
+constexpr int TURRET_MIN = 1400, TURRET_MAX = 1600; // R02
+constexpr int STICK_NEUTRAL_WINDOW = 60;
+constexpr int KILL_BELOW = 1200;
+
+inline int clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
+
+struct RcInput {
+  int us[4] = {NEUTRAL, NEUTRAL, NEUTRAL, NEUTRAL};
+  bool alive[4] = {};
+};
+
+struct Outputs {
+  int left = NEUTRAL, right = NEUTRAL, turret = NEUTRAL, spindle = NEUTRAL;
+  bool enabled = false;
+};
+
+struct Tuning {
+  bool singleStick = true, swapSticks = false, revLeft = false, revRight = false, softKill = false;
+  int trim1 = 0, trim2 = 0, deadband = 25, maxSpeed = 35, mixRatio = 65, slew = 25;
+  bool ch4Turret = false;
+};
+
+// Egy lanctalp: gazrampa es iranyvaltas-vedelem.
+class Track {
+public:
+  int step(int target, int slewPct, uint32_t nowMs, float dt) {
+    if (us_ > NEUTRAL) {
+      wasForward_ = true;
+      lastForwardMs_ = nowMs;
+    }
+    // Az ESC eloremenetbol hatra adott gazra fekez; tolatni csak kitartott semleges utan tud.
+    if (target < NEUTRAL && wasForward_ && nowMs - lastForwardMs_ < config::REVERSE_NEUTRAL_HOLD_MS) target = NEUTRAL;
+    float maxStep = (120.0f + slewPct * 18.0f) * dt;
+    float diff = target - us_;
+    us_ = fabsf(diff) <= maxStep ? target : us_ + (diff > 0 ? maxStep : -maxStep);
+    return us();
+  }
+  void stop() { us_ = NEUTRAL; }
+  int us() const { return (int)lroundf(us_); }
+
+private:
+  float us_ = NEUTRAL;
+  bool wasForward_ = false;
+  uint32_t lastForwardMs_ = 0;
+};
+
+class Controller {
+public:
+  void handleFrame(const uint8_t *f, size_t n, uint32_t nowMs) {
+    if (n < 4 || f[0] != protocol::START || f[n - 1] != protocol::END) return;
+    lastFrameMs_ = nowMs;
+    if (n == 10 && f[1] < protocol::TESTER) {
+      tuning_.singleStick = f[1] & 1;
+      tuning_.swapSticks = f[1] & 2;
+      tuning_.revLeft = f[1] & 4;
+      tuning_.revRight = f[1] & 8;
+      tuning_.softKill = f[1] & 16;
+      tuning_.trim1 = clampi(f[2] - 127, -100, 100);
+      tuning_.trim2 = clampi(f[3] - 127, -100, 100);
+      tuning_.deadband = clampi(f[4], 0, 50);
+      tuning_.maxSpeed = clampi(f[5], 20, 100);
+      tuning_.mixRatio = clampi(f[6], 20, 100);
+      tuning_.slew = clampi(f[7], 1, 100);
+      tuning_.ch4Turret = (f[8] >> 4) == 1;
+    } else if (n == 7 && f[1] == protocol::TESTER) {
+      if (estop_ && f[2] != 0) return;
+      direct_ = false;
+      testerMode_ = clampi(f[2], 0, 3);
+      testerTarget_ = clampi(f[3], 0, 4);
+      testerUs_ = clampi(f[4], 80, 220) * 10;
+      sweepSpeed_ = clampi(f[5], 1, 100);
+      if (testerTarget_ == 4 && testerMode_ == 3) testerMode_ = 1; // R02: a torony nem sopor
+    } else if (n == 5 && f[1] == protocol::SOUND) {
+      if (estop_ && f[3] != 0) return;
+      soundPos_ = clampi(f[2], 1, 12);
+      soundHold_ = f[3] == 2;
+    } else if (n == 4 && f[1] == protocol::SYSTEM) {
+      if (f[2] == 0) estop_ = false;
+      if (f[2] == 1) latchEstop();
+    } else if (n == 6 && f[1] == protocol::DIRECT_DRIVE) {
+      if (estop_) return;
+      testerMode_ = 0;
+      direct_ = true;
+      lastDirectMs_ = nowMs;
+      directLeft_ = clampi(f[2], 80, 220) * 10;
+      directRight_ = clampi(f[3], 80, 220) * 10;
+      directTurret_ = f[4] * 10;
+    }
+  }
+
+  Outputs step(const RcInput &rc, uint32_t nowMs) {
+    float dt = started_ ? (nowMs - lastStepMs_) / 1000.0f : 0.0f;
+    if (dt > 0.05f) dt = 0.05f; // Akadozas utan se ugorjon a rampa
+    lastStepMs_ = nowMs;
+    started_ = true;
+
+    // R01: teszt es tartott hang alatt barmely keret eletjel, Direct Drive-hoz friss 203-as keret kell.
+    bool linkLost = nowMs - lastFrameMs_ > config::LINK_TIMEOUT_MS;
+    bool directStale = nowMs - lastDirectMs_ > config::LINK_TIMEOUT_MS;
+    if ((linkLost && (testerMode_ != 0 || soundHold_)) || (direct_ && directStale)) latchEstop();
+
+    bool rcOk = rc.alive[0] && rc.alive[1] && rc.alive[2];
+    if (rcOk) rcSeen_ = true;
+    bool killed = rc.alive[2] && rc.us[2] < KILL_BELOW;
+    // Vevo nelkul (padteszt) az app vezerelhet; ha mar volt vevo, a kiesese mindent leallit.
+    bool safe = estop_ || tuning_.softKill || killed || (rcSeen_ && !rcOk);
+    updateEnable(safe, nowMs);
+
+    bool armed = out_.enabled && nowMs - enabledAtMs_ >= config::ARM_NEUTRAL_MS;
+    if (safe || !armed) {
+      sticksReleased_ = false;
+      left_.stop();
+      right_.stop();
+      return publish(NEUTRAL);
+    }
+
+    int l = NEUTRAL, r = NEUTRAL, turret = NEUTRAL;
+    if (direct_) {
+      l = directLeft_;
+      r = directRight_;
+      turret = directTurret_;
+    } else if (testerMode_ != 0) {
+      int t = testerPulse(dt);
+      if (testerTarget_ == 0 || testerTarget_ == 1) l = t;
+      if (testerTarget_ == 0 || testerTarget_ == 2) r = t;
+      if (testerTarget_ == 4) turret = t;
+    } else if (rcOk) {
+      // Leallas utan csak elengedett karokkal indulhat ujra
+      if (nearNeutral(rc.us[0]) && nearNeutral(rc.us[1])) sticksReleased_ = true;
+      if (sticksReleased_) mix(rc, l, r);
+      if (tuning_.ch4Turret && rc.alive[3]) turret = rc.us[3];
+    }
+    left_.step(l, tuning_.slew, nowMs, dt);
+    right_.step(r, tuning_.slew, nowMs, dt);
+    return publish(turret);
+  }
+
+  bool estop() const { return estop_; }
+  uint32_t failSafeCount() const { return failSafes_; }
+  int slew() const { return tuning_.slew; }
+  int soundPos() const { return soundPos_; }
+  bool soundHold() const { return soundHold_; }
+
+private:
+  static bool nearNeutral(int us) { return us >= NEUTRAL - STICK_NEUTRAL_WINDOW && us <= NEUTRAL + STICK_NEUTRAL_WINDOW; }
+
+  void latchEstop() {
+    if (!estop_) failSafes_++;
+    estop_ = true;
+    testerMode_ = 0;
+    direct_ = false;
+    soundHold_ = false;
+  }
+
+  void updateEnable(bool safe, uint32_t nowMs) {
+    if (safe) {
+      if (!safeSince_) { safeSinceMs_ = nowMs; safeSince_ = true; }
+      if (nowMs - safeSinceMs_ >= config::DISABLE_AFTER_SAFE_MS) out_.enabled = false;
+      return;
+    }
+    safeSince_ = false;
+    if (!out_.enabled) {
+      out_.enabled = true;
+      enabledAtMs_ = nowMs;
+    }
+  }
+
+  Outputs publish(int turret) {
+    out_.left = left_.us();
+    out_.right = right_.us();
+    out_.turret = clampi(turret, TURRET_MIN, TURRET_MAX);
+    out_.spindle = NEUTRAL; // A vegallasok bekoteseig nem mozdulhat
+    return out_;
+  }
+
+  int testerPulse(float dt) {
+    if (testerMode_ == 1) return NEUTRAL;
+    if (testerMode_ == 2) return testerUs_;
+    sweepPhase_ = fmodf(sweepPhase_ + dt * (0.2f + sweepSpeed_ / 50.0f) * 6.28318f, 6.28318f);
+    return NEUTRAL + (int)(sinf(sweepPhase_) * 400.0f);
+  }
+
+  int stick(int us, int trim) const {
+    int d = us - NEUTRAL;
+    if (d >= -tuning_.deadband && d <= tuning_.deadband) d = 0;
+    return clampi(d + trim, -500, 500);
+  }
+
+  void mix(const RcInput &rc, int &l, int &r) const {
+    int th = stick(rc.us[tuning_.swapSticks ? 1 : 0], tuning_.trim1);
+    int st = stick(rc.us[tuning_.swapSticks ? 0 : 1], tuning_.trim2);
+    int turn = st * tuning_.mixRatio / 100;
+    int dl = clampi(tuning_.singleStick ? th + turn : th, -500, 500) * tuning_.maxSpeed / 100;
+    int dr = clampi(tuning_.singleStick ? th - turn : st, -500, 500) * tuning_.maxSpeed / 100;
+    l = NEUTRAL + (tuning_.revLeft ? -dl : dl);
+    r = NEUTRAL + (tuning_.revRight ? -dr : dr);
+  }
+
+  Tuning tuning_;
+  Track left_, right_;
+  Outputs out_;
+  bool started_ = false, estop_ = false, direct_ = false, soundHold_ = false;
+  bool rcSeen_ = false, sticksReleased_ = false, safeSince_ = false;
+  int testerMode_ = 0, testerTarget_ = 0, testerUs_ = NEUTRAL, sweepSpeed_ = 40;
+  int directLeft_ = NEUTRAL, directRight_ = NEUTRAL, directTurret_ = NEUTRAL, soundPos_ = 1;
+  float sweepPhase_ = 0;
+  uint32_t failSafes_ = 0;
+  uint32_t lastStepMs_ = 0, lastFrameMs_ = 0, lastDirectMs_ = 0, safeSinceMs_ = 0, enabledAtMs_ = 0;
+};
+}
