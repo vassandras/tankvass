@@ -1,0 +1,49 @@
+package hu.maus145.dashboard.protocol
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class TelemetryParserTest {
+
+    @Test
+    fun parseLine_validTelemetryLine() {
+        val snap = TelemetryParser.parseLine(
+            "  T:1500,1502,1000,2000;M:1540,1460;V:12.4;VMIN:11.8;S:25;B:3;FS:1  "
+        )
+        assertNotNull(snap)
+        assertEquals(1500, snap!!.ch1Us)
+        assertEquals(1502, snap.ch2Us)
+        assertEquals(1000, snap.ch3Us)
+        assertEquals(2000, snap.ch4Us)
+        assertEquals(1540, snap.d6Us)
+        assertEquals(1460, snap.d7Us)
+        assertEquals(12.4f, snap.vbatVolts, 0.01f)
+        assertEquals(11.8f, snap.vminVolts, 0.01f)
+        assertEquals(25, snap.slewRatePct)
+        assertEquals(3, snap.benediniPos)
+        assertEquals(1, snap.failSafeCount)
+        assertEquals(5.0f, snap.vccVolts, 0.01f)
+    }
+
+    @Test
+    fun parseLine_extendedTelemetryFields() {
+        val snap = TelemetryParser.parseLine(
+            "T:1500,1500,1500,1500;M:1500,1500;V:12.3;VMIN:11.9;S:25;B:1;FS:0;VCC:4.96;TMP:34;HZ:50"
+        )
+        assertNotNull(snap)
+        assertEquals(4.96f, snap!!.vccVolts, 0.01f)
+        assertEquals(34, snap.mcuTempC)
+        assertEquals(50, snap.rxHz)
+    }
+
+    @Test
+    fun parseLine_rejectsMalformedOrPartialLinesWithoutThrowing() {
+        assertNull(TelemetryParser.parseLine(""))
+        assertNull(TelemetryParser.parseLine("T:1500,1500;M:1500,1500;V:12.4"))
+        assertNull(TelemetryParser.parseLine("GARBAGE_NOISE_9600"))
+        assertNull(TelemetryParser.parseLine("T:1500,abc,1000,2000;M:1500,1500;V:12.4;VMIN:11.8;S:2;B:3;FS:0"))
+        assertNull(TelemetryParser.parseLine("T:1500,1500,1000,2000;M:1500,1500;V:NaN;VMIN:11.8;S:2;B:3;FS:0"))
+    }
+}

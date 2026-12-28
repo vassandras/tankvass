@@ -1,0 +1,902 @@
+<!DOCTYPE html>
+<html lang="hu" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Panzer VIII Maus „145” — Virtuális Tank &amp; Adó/Vevő Szimulátor</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #121314;
+      --surface: #1b1e21;
+      --surface-high: #23272b;
+      --on-surface: #edf2f4;
+      --muted: #9aaab3;
+      --outline: #2f3c42;
+      --petrol: #03494e;
+      --cyan: #5e8d9c;
+      --ok: #47c993;
+      --warn: #e5a93c;
+      --err: #f05a5a;
+      --arena-bg: #15181a;
+      --arena-grid: #22292d;
+      --mono: ui-monospace, "Cascadia Mono", "Consolas", monospace;
+      --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    :root[data-theme="light"] {
+      color-scheme: light;
+      --bg: #f4f5f7;
+      --surface: #ffffff;
+      --surface-high: #e7ebee;
+      --on-surface: #14191c;
+      --muted: #4a5a63;
+      --outline: #c5d1d7;
+      --petrol: #03494e;
+      --cyan: #03494e;
+      --ok: #167a52;
+      --warn: #b36b00;
+      --err: #c92a2a;
+      --arena-bg: #e9edf0;
+      --arena-grid: #d4dde1;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--on-surface);
+      font-family: var(--sans);
+      line-height: 1.45;
+    }
+    .shell {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 16px;
+      display: grid;
+      gap: 16px;
+    }
+    .topbar {
+      background: var(--surface);
+      border: 1px solid var(--outline);
+      border-radius: 12px;
+      padding: 12px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .badge-145 {
+      background: var(--petrol);
+      color: #e3f4f6;
+      font-family: var(--mono);
+      font-weight: 700;
+      padding: 8px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--cyan);
+    }
+    .title { margin: 0; font-size: 1.15rem; }
+    .sub { margin: 0; font-size: 0.78rem; color: var(--muted); font-family: var(--mono); }
+    .pill-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .pill {
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--outline);
+      background: var(--bg);
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      font-variant-numeric: tabular-nums;
+    }
+    .pill.ok { color: var(--ok); border-color: var(--ok); }
+    .pill.warn { color: var(--warn); border-color: var(--warn); }
+    .pill.err { color: var(--err); border-color: var(--err); }
+    .btn {
+      min-height: 44px;
+      padding: 8px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--outline);
+      background: var(--surface-high);
+      color: var(--on-surface);
+      font-weight: 600;
+      cursor: pointer;
+      user-select: none;
+    }
+    .btn:hover { filter: brightness(1.1); }
+    .btn-petrol { background: var(--petrol); color: #e3f4f6; border-color: var(--cyan); }
+    .btn-estop { background: var(--err); color: #fff; border-color: transparent; font-family: var(--mono); }
+    .main-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+      gap: 16px;
+    }
+    @media (max-width: 960px) {
+      .main-grid { grid-template-columns: 1fr; }
+    }
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--outline);
+      border-radius: 12px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .panel-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      border-bottom: 1px solid var(--outline);
+      padding-bottom: 8px;
+    }
+    .panel-title { margin: 0; font-size: 1rem; }
+    .arena-wrap {
+      position: relative;
+      width: 100%;
+      height: 460px;
+      background: var(--arena-bg);
+      border: 1px solid var(--outline);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    canvas#tank-canvas { width: 100%; height: 100%; display: block; }
+    .arena-hud {
+      position: absolute;
+      left: 10px;
+      bottom: 10px;
+      background: color-mix(in srgb, var(--surface) 88%, transparent);
+      border: 1px solid var(--outline);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-family: var(--mono);
+      font-size: 0.74rem;
+      color: var(--muted);
+      pointer-events: none;
+    }
+    .stick-and-bars {
+      display: grid;
+      grid-template-columns: 190px minmax(0, 1fr);
+      gap: 14px;
+      align-items: center;
+    }
+    @media (max-width: 560px) {
+      .stick-and-bars { grid-template-columns: 1fr; }
+    }
+    .stick-pad {
+      width: 180px;
+      height: 180px;
+      margin: 0 auto;
+      border-radius: 16px;
+      background: var(--bg);
+      border: 1px solid var(--outline);
+      position: relative;
+      touch-action: none;
+      cursor: grab;
+    }
+    .stick-cross-h, .stick-cross-v {
+      position: absolute;
+      background: var(--outline);
+      pointer-events: none;
+    }
+    .stick-cross-h { left: 10px; right: 10px; top: 50%; height: 1px; }
+    .stick-cross-v { top: 10px; bottom: 10px; left: 50%; width: 1px; }
+    .stick-knob {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: var(--petrol);
+      border: 2px solid var(--cyan);
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.45);
+    }
+    .ch-row {
+      display: grid;
+      grid-template-columns: 108px minmax(0, 1fr) 68px;
+      gap: 8px;
+      align-items: center;
+      font-family: var(--mono);
+      font-size: 0.76rem;
+      margin-bottom: 6px;
+    }
+    .ch-track {
+      height: 14px;
+      background: var(--bg);
+      border: 1px solid var(--outline);
+      border-radius: 4px;
+      position: relative;
+      overflow: hidden;
+    }
+    .ch-center { position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: var(--muted); }
+    .ch-fill { position: absolute; top: 2px; bottom: 2px; background: var(--cyan); border-radius: 2px; }
+    .ch-fill.esc { background: var(--ok); }
+    .ch-fill.d9 { background: var(--warn); }
+    .ctrl-group { display: grid; gap: 4px; }
+    .ctrl-label {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--mono);
+      font-size: 0.76rem;
+      color: var(--muted);
+    }
+    .ctrl-label strong { color: var(--on-surface); }
+    input[type="range"] { width: 100%; accent-color: var(--cyan); min-height: 34px; }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .estop-banner {
+      display: none;
+      padding: 10px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--err);
+      background: color-mix(in srgb, var(--err) 15%, transparent);
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .estop-banner.active { display: flex; }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="badge-145">145</div>
+        <div>
+          <h1 class="title">Panzer VIII Maus „145” — Virtuális Tank &amp; Adó/Vevő Szimulátor</h1>
+          <p class="sub">100% OFFLINE CANVAS PROTOTÍPUS • v6.docx SSOT (CH1 Gáz / CH2 Kormány / D6-D7-D9)</p>
+        </div>
+      </div>
+      <div class="pill-row">
+        <span class="pill warn">SZIMULÁTOR MÓD</span>
+        <span class="pill ok" id="pill-vbat">VBAT: 12,4 V • VMIN: 11,8 V</span>
+        <button type="button" class="btn" onclick="toggleTheme()">Téma váltás</button>
+        <button type="button" class="btn btn-estop" onclick="triggerEstop()">VÉSZSTOP 1500 µs</button>
+      </div>
+    </header>
+
+    <div class="estop-banner" id="estop-banner">
+      <strong>VÉSZSTOP AKTÍV — D6, D7 és D9 semleges 1500 µs állapotban zárolva!</strong>
+      <button type="button" class="btn btn-petrol" onclick="releaseEstop()">Vészstop feloldása</button>
+    </div>
+
+    <div class="main-grid">
+      <!-- Left: Movable Tank Arena -->
+      <section class="panel">
+        <div class="panel-head">
+          <h2 class="panel-title">Mozgatható virtuális Maus „145” (Felülnézet • Lánctalpak + Forgatható D9 torony)</h2>
+          <div class="btn-row">
+            <button type="button" class="btn" onclick="resetTankPose()">Középre állítás</button>
+          </div>
+        </div>
+        <div class="arena-wrap">
+          <canvas id="tank-canvas"></canvas>
+          <div class="arena-hud" id="tank-hud">X: 0 • Y: 0 • Irány: 0° • Torony (D9): 0°</div>
+        </div>
+        <div class="sub">
+          Irányítás: húzd a lenti 2D botkormányt, vagy használd a billentyűzetet: <strong>W/S</strong> gáz, <strong>A/D</strong> fordulás, <strong>Q/E</strong> torony, <strong>Space</strong> 128 mm ágyú, <strong>F</strong> géppuska (Hold).
+        </div>
+      </section>
+
+      <!-- Right: Virtual TX/RX + Arduino Mixing Controls -->
+      <section class="panel">
+        <div class="panel-head">
+          <h2 class="panel-title">Virtuális Adó (Futaba) → Vevő (R617FS) → Arduino D6/D7/D9</h2>
+        </div>
+
+        <div class="stick-and-bars">
+          <div>
+            <div class="stick-pad" id="stick-pad" title="Húzd a gázhoz és kormányzáshoz">
+              <div class="stick-cross-h"></div>
+              <div class="stick-cross-v"></div>
+              <div class="stick-knob" id="stick-knob"></div>
+            </div>
+            <div class="sub" style="text-align:center; margin-top:6px;">2D Adó Botkormány (CH1/CH2)</div>
+          </div>
+
+          <div>
+            <div class="ch-row">
+              <span>CH1 Gáz</span>
+              <div class="ch-track"><div class="ch-center"></div><div class="ch-fill" id="bar-ch1"></div></div>
+              <span id="txt-ch1">1500 µs</span>
+            </div>
+            <div class="ch-row">
+              <span>CH2 Kormány</span>
+              <div class="ch-track"><div class="ch-center"></div><div class="ch-fill" id="bar-ch2"></div></div>
+              <span id="txt-ch2">1500 µs</span>
+            </div>
+            <div class="ch-row">
+              <span>D6 Bal ESC</span>
+              <div class="ch-track"><div class="ch-center"></div><div class="ch-fill esc" id="bar-d6"></div></div>
+              <span id="txt-d6">1500 µs</span>
+            </div>
+            <div class="ch-row">
+              <span>D7 Jobb ESC</span>
+              <div class="ch-track"><div class="ch-center"></div><div class="ch-fill esc" id="bar-d7"></div></div>
+              <span id="txt-d7">1500 µs</span>
+            </div>
+            <div class="ch-row">
+              <span>D9 Torony</span>
+              <div class="ch-track"><div class="ch-center"></div><div class="ch-fill d9" id="bar-d9"></div></div>
+              <span id="txt-d9">1500 µs</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="ctrl-group">
+          <div class="ctrl-label"><span>D9 Torony / Orsó jel (1400–1600 µs védett)</span><strong id="lbl-d9">1500 µs</strong></div>
+          <input type="range" id="sl-d9" min="1400" max="1600" step="5" value="1500" oninput="state.d9Target=Number(this.value)">
+        </div>
+
+        <div class="ctrl-group">
+          <div class="ctrl-label"><span>MAX_SPD sebességkorlát (20–100%)</span><strong id="lbl-maxspd">65%</strong></div>
+          <input type="range" id="sl-maxspd" min="20" max="100" step="5" value="65" oninput="state.maxSpd=Number(this.value)">
+        </div>
+
+        <div class="ctrl-group">
+          <div class="ctrl-label"><span>SLEW_RATE lágyindítási rámpa (1–100%)</span><strong id="lbl-slew">35%</strong></div>
+          <input type="range" id="sl-slew" min="1" max="100" step="1" value="35" oninput="state.slewRate=Number(this.value)">
+        </div>
+
+        <div class="ctrl-group">
+          <div class="ctrl-label"><span>MIX_RATIO keverési arány (20–100%)</span><strong id="lbl-mix">70%</strong></div>
+          <input type="range" id="sl-mix" min="20" max="100" step="5" value="70" oninput="state.mixRatio=Number(this.value)">
+        </div>
+
+        <div class="btn-row">
+          <button type="button" class="btn btn-petrol" onclick="fireCannon()">Pos 3: Ágyúlövés (128 mm)</button>
+          <button type="button" class="btn" id="btn-mg"
+                  onpointerdown="state.mgFiring=true" onpointerup="state.mgFiring=false"
+                  onpointerleave="state.mgFiring=false" onpointercancel="state.mgFiring=false">Pos 5: Géppuska (Hold)</button>
+          <button type="button" class="btn" onclick="state.vmin=state.vbat; updateBatteryPill()">VMIN Reset</button>
+        </div>
+
+        <div class="ctrl-group" style="border-top:1px solid var(--outline); padding-top:10px;">
+          <div class="ctrl-label"><span>Okos funkciók (Maus „145” automatikák)</span><strong id="lbl-smart">Készenlét</strong></div>
+          <div class="btn-row">
+            <button type="button" class="btn" onclick="startTurretHome()">Torony Home (0°)</button>
+            <button type="button" class="btn" id="btn-autodrive" onclick="toggleAutoDrive()">Auto menet: KI</button>
+            <button type="button" class="btn" onclick="startAutoFire()">Auto lövés</button>
+            <button type="button" class="btn btn-petrol" onclick="startPreFlightTest()">Teszt szimuláció</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    const state = {
+      theme: 'dark',
+      estop: false,
+      ch1: 1500, // Gáz (v6 SSOT)
+      ch2: 1500, // Kormányzás (v6 SSOT)
+      d6: 1500,
+      d7: 1500,
+      d9: 1500,
+      d9Target: 1500,
+      maxSpd: 65,
+      slewRate: 35,
+      mixRatio: 70,
+      deadband: 20,
+      vbat: 12.4,
+      vmin: 11.8,
+      mgFiring: false,
+      cannonFlash: 0,
+      cannonRecoil: 0,
+      mgPhase: 0,
+      // Smart features
+      turretReturning: false,
+      autoDrive: false,
+      autoDriveTime: 0,
+      smartTimers: [],
+      // Tank pose in arena
+      x: 0,
+      y: 0,
+      hullAngle: -Math.PI / 2,
+      turretRelAngle: 0,
+      trackPhaseL: 0,
+      trackPhaseR: 0,
+      tracks: []
+    };
+
+    const keys = new Set();
+    const canvas = document.getElementById('tank-canvas');
+    const ctx = canvas.getContext('2d');
+    const stickPad = document.getElementById('stick-pad');
+    const stickKnob = document.getElementById('stick-knob');
+
+    function toggleTheme() {
+      state.theme = state.theme === 'dark' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', state.theme);
+    }
+
+    function clearSmartTimers() {
+      state.smartTimers.forEach(id => clearTimeout(id));
+      state.smartTimers = [];
+    }
+
+    function setSmartStatus(txt) {
+      const el = document.getElementById('lbl-smart');
+      if (el) el.textContent = txt;
+    }
+
+    function stopAllSmartFeatures() {
+      clearSmartTimers();
+      state.turretReturning = false;
+      state.autoDrive = false;
+      state.mgFiring = false;
+      const adBtn = document.getElementById('btn-autodrive');
+      if (adBtn) adBtn.textContent = 'Auto menet: KI';
+    }
+
+    function startTurretHome() {
+      if (state.estop) return;
+      state.turretReturning = true;
+      state.d9Target = 1500;
+      document.getElementById('sl-d9').value = 1500;
+      setSmartStatus('Torony Home → 0°');
+    }
+
+    function toggleAutoDrive() {
+      if (state.estop) return;
+      state.autoDrive = !state.autoDrive;
+      state.autoDriveTime = 0;
+      const adBtn = document.getElementById('btn-autodrive');
+      if (adBtn) adBtn.textContent = state.autoDrive ? 'Auto menet: BE' : 'Auto menet: KI';
+      if (!state.autoDrive) {
+        state.ch1 = 1500;
+        state.ch2 = 1500;
+        updateStickKnob(0, 0);
+        setSmartStatus('Készenlét');
+      } else {
+        setSmartStatus('Auto menet aktív');
+      }
+    }
+
+    function startAutoFire() {
+      if (state.estop) return;
+      clearSmartTimers();
+      setSmartStatus('Auto lövés: 128 mm ágyú…');
+      fireCannon();
+      state.smartTimers.push(setTimeout(() => {
+        if (state.estop) return;
+        setSmartStatus('Auto lövés: MG-34 sorozat…');
+        state.mgFiring = true;
+      }, 650));
+      state.smartTimers.push(setTimeout(() => {
+        state.mgFiring = false;
+        setSmartStatus('Auto lövés kész');
+      }, 1850));
+    }
+
+    function startPreFlightTest() {
+      if (state.estop) return;
+      stopAllSmartFeatures();
+      setSmartStatus('Pre-Flight: 1/5 VBAT OK (12,4 V)');
+      state.smartTimers.push(setTimeout(() => {
+        if (state.estop) return;
+        setSmartStatus('Pre-Flight: 2/5 D6 Bal ESC próba');
+        state.ch1 = 1660; state.ch2 = 1660;
+      }, 700));
+      state.smartTimers.push(setTimeout(() => {
+        if (state.estop) return;
+        setSmartStatus('Pre-Flight: 3/5 D7 Jobb ESC próba');
+        state.ch1 = 1660; state.ch2 = 1340;
+      }, 1400));
+      state.smartTimers.push(setTimeout(() => {
+        if (state.estop) return;
+        setSmartStatus('Pre-Flight: 4/5 D9 Torony (1450/1550 µs)');
+        state.ch1 = 1500; state.ch2 = 1500;
+        state.d9Target = 1550;
+        document.getElementById('sl-d9').value = 1550;
+      }, 2100));
+      state.smartTimers.push(setTimeout(() => {
+        if (state.estop) return;
+        state.d9Target = 1500;
+        document.getElementById('sl-d9').value = 1500;
+        startTurretHome();
+        setSmartStatus('Pre-Flight: 5/5 PASS (1500 µs)');
+      }, 2800));
+    }
+
+    function triggerEstop() {
+      stopAllSmartFeatures();
+      state.estop = true;
+      state.ch1 = 1500;
+      state.ch2 = 1500;
+      state.d6 = 1500;
+      state.d7 = 1500;
+      state.d9 = 1500;
+      state.d9Target = 1500;
+      state.mgFiring = false;
+      document.getElementById('sl-d9').value = 1500;
+      document.getElementById('estop-banner').classList.add('active');
+      updateStickKnob(0, 0);
+    }
+
+    function releaseEstop() {
+      state.estop = false;
+      document.getElementById('estop-banner').classList.remove('active');
+    }
+
+    function resetTankPose() {
+      state.x = 0;
+      state.y = 0;
+      state.hullAngle = -Math.PI / 2;
+      state.turretRelAngle = 0;
+      state.tracks = [];
+    }
+
+    function fireCannon() {
+      if (state.estop) return;
+      state.cannonFlash = 1.0;
+      state.cannonRecoil = 14;
+    }
+
+    function updateStickKnob(nx, ny) {
+      const r = 64;
+      stickKnob.style.left = `${90 + nx * r}px`;
+      stickKnob.style.top = `${90 + ny * r}px`;
+    }
+
+    let draggingStick = false;
+    function handleStickPointer(e) {
+      if (state.estop) return;
+      const rect = stickPad.getBoundingClientRect();
+      const nx = Math.max(-1, Math.min(1, (e.clientX - rect.left - rect.width / 2) / 64));
+      const ny = Math.max(-1, Math.min(1, (e.clientY - rect.top - rect.height / 2) / 64));
+      state.ch2 = Math.round(1500 + nx * 500); // Kormányzás X
+      state.ch1 = Math.round(1500 - ny * 500); // Gáz Y (fel = előre)
+      updateStickKnob(nx, ny);
+    }
+    stickPad.addEventListener('pointerdown', (e) => {
+      draggingStick = true;
+      stickPad.setPointerCapture(e.pointerId);
+      handleStickPointer(e);
+    });
+    stickPad.addEventListener('pointermove', (e) => { if (draggingStick) handleStickPointer(e); });
+    const releaseStick = () => {
+      if (!draggingStick) return;
+      draggingStick = false;
+      state.ch1 = 1500;
+      state.ch2 = 1500;
+      updateStickKnob(0, 0);
+    };
+    stickPad.addEventListener('pointerup', releaseStick);
+    stickPad.addEventListener('pointercancel', releaseStick);
+
+    window.addEventListener('keydown', (e) => {
+      const k = e.key.toLowerCase();
+      if (['w','a','s','d','q','e','f',' ','arrowup','arrowdown','arrowleft','arrowright'].includes(k)) {
+        if (k === ' ') { e.preventDefault(); if (!e.repeat) fireCannon(); }
+        if (k === 'f') state.mgFiring = true;
+        keys.add(k);
+      }
+    });
+    window.addEventListener('keyup', (e) => {
+      const k = e.key.toLowerCase();
+      keys.delete(k);
+      if (k === 'f') state.mgFiring = false;
+    });
+
+    function applyKeyboardInput() {
+      if (draggingStick || state.estop) return;
+      let th = 0, st = 0;
+      if (keys.has('w') || keys.has('arrowup')) th += 1;
+      if (keys.has('s') || keys.has('arrowdown')) th -= 1;
+      if (keys.has('d') || keys.has('arrowright')) st += 1;
+      if (keys.has('a') || keys.has('arrowleft')) st -= 1;
+      if (th !== 0 || st !== 0) {
+        state.ch1 = 1500 + th * 500;
+        state.ch2 = 1500 + st * 500;
+        updateStickKnob(st, -th);
+      } else if (!draggingStick) {
+        state.ch1 = 1500;
+        state.ch2 = 1500;
+        updateStickKnob(0, 0);
+      }
+      if (keys.has('q')) state.d9Target = Math.max(1400, state.d9Target - 4);
+      if (keys.has('e')) state.d9Target = Math.min(1600, state.d9Target + 4);
+      if (!keys.has('q') && !keys.has('e') && document.activeElement?.id !== 'sl-d9') {
+        // Keep slider synced
+        document.getElementById('sl-d9').value = Math.round(state.d9Target);
+      }
+    }
+
+    function renderBar(id, txtId, us) {
+      const fill = document.getElementById(id);
+      const txt = document.getElementById(txtId);
+      const pct = ((Math.max(1000, Math.min(2000, us)) - 1000) / 1000) * 100;
+      if (pct >= 50) {
+        fill.style.left = '50%';
+        fill.style.width = `${Math.max(1.5, pct - 50)}%`;
+      } else {
+        fill.style.left = `${pct}%`;
+        fill.style.width = `${Math.max(1.5, 50 - pct)}%`;
+      }
+      txt.textContent = `${Math.round(us)} µs`;
+    }
+
+    function updateBatteryPill() {
+      const pill = document.getElementById('pill-vbat');
+      pill.textContent = `VBAT: ${state.vbat.toFixed(1).replace('.', ',')} V • VMIN: ${state.vmin.toFixed(1).replace('.', ',')} V`;
+      pill.className = 'pill ' + (state.vmin < 9.5 ? 'err' : state.vmin < 10.5 ? 'warn' : 'ok');
+    }
+
+    function drawMausTank() {
+      const w = canvas.clientWidth;
+      const h = canvas.clientHeight;
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w;
+        canvas.height = h;
+      }
+      const styles = getComputedStyle(document.documentElement);
+      const gridCol = styles.getPropertyValue('--arena-grid').trim();
+      ctx.clearRect(0, 0, w, h);
+
+      // Arena grid
+      ctx.strokeStyle = gridCol;
+      ctx.lineWidth = 1;
+      for (let gx = 0; gx < w; gx += 40) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, h); ctx.stroke(); }
+      for (let gy = 0; gy < h; gy += 40) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(w, gy); ctx.stroke(); }
+
+      const cx = w / 2 + state.x;
+      const cy = h / 2 + state.y;
+
+      // Track marks on ground
+      for (const tr of state.tracks) {
+        ctx.save();
+        ctx.translate(w / 2 + tr.x, h / 2 + tr.y);
+        ctx.rotate(tr.a);
+        ctx.fillStyle = `rgba(120, 130, 135, ${tr.alpha * 0.35})`;
+        ctx.fillRect(-3, -24, 6, 9);
+        ctx.fillRect(-3, 15, 6, 9);
+        ctx.restore();
+      }
+
+      // Hull Layer (oriented along +X locally)
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(state.hullAngle);
+
+      // Left & Right Tracks with animated cleats
+      const drawTrack = (yOff, phase) => {
+        ctx.fillStyle = '#26292c';
+        ctx.strokeStyle = '#111315';
+        ctx.lineWidth = 1.5;
+        ctx.fillRect(-58, yOff, 116, 13);
+        ctx.strokeRect(-58, yOff, 116, 13);
+        ctx.fillStyle = '#535b61';
+        const step = 10;
+        const shift = ((phase % step) + step) % step;
+        for (let tx = -54 + shift; tx < 54; tx += step) {
+          ctx.fillRect(tx, yOff + 1.5, 3, 10);
+        }
+      };
+      drawTrack(-31, state.trackPhaseL);
+      drawTrack(18, state.trackPhaseR);
+
+      // Main Hull Body (Sand Yellow Dunkelgelb from photos)
+      ctx.fillStyle = '#c4a472';
+      ctx.strokeStyle = '#5e4b30';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(-55, -22, 112, 44, 4);
+      ctx.fill();
+      ctx.stroke();
+
+      // Rear Engine Deck Grilles (seen in photo 3 & 4)
+      ctx.fillStyle = '#8b734e';
+      ctx.fillRect(-48, -16, 36, 32);
+      ctx.strokeStyle = '#3f3423';
+      ctx.lineWidth = 1;
+      for (let gx = -44; gx <= -16; gx += 7) {
+        ctx.beginPath(); ctx.moveTo(gx, -14); ctx.lineTo(gx, 14); ctx.stroke();
+      }
+      // Circular rear vent
+      ctx.fillStyle = '#6f5b3d';
+      ctx.beginPath(); ctx.arc(-38, -10, 4.5, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(-38, 10, 4.5, 0, Math.PI * 2); ctx.fill();
+
+      // Front Glacis Hatches & Hull MG (photo 1 & 2)
+      ctx.fillStyle = '#b49360';
+      ctx.fillRect(28, -17, 22, 34);
+      ctx.fillStyle = '#997b4d';
+      ctx.beginPath(); ctx.arc(38, -9, 5, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(38, 9, 5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#35383b';
+      ctx.fillRect(53, 5, 8, 3); // Hull MG barrel
+
+      // Side Tow Cable
+      ctx.strokeStyle = '#4c5157';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(-40, -20); ctx.lineTo(35, -20); ctx.stroke();
+
+      // Turret Layer (rotates independently via D9)
+      ctx.save();
+      ctx.translate(-2, 0);
+      ctx.rotate(state.turretRelAngle);
+
+      // 128mm Main Gun + Coaxial Secondary Barrel (with recoil)
+      const rx = -state.cannonRecoil;
+      ctx.fillStyle = '#b89764';
+      ctx.strokeStyle = '#4f3f27';
+      ctx.lineWidth = 1.5;
+      // 128mm main barrel
+      ctx.fillRect(20 + rx, -3.5, 52, 7);
+      ctx.strokeRect(20 + rx, -3.5, 52, 7);
+      // Muzzle ring
+      ctx.fillStyle = '#997b4d';
+      ctx.fillRect(68 + rx, -4.5, 6, 9);
+      // Coaxial 75mm secondary barrel
+      ctx.fillStyle = '#8b734e';
+      ctx.fillRect(20 + rx * 0.4, 6, 26, 3.2);
+
+      // Muzzle Flash (Cannon)
+      if (state.cannonFlash > 0.05) {
+        ctx.fillStyle = `rgba(255, 196, 64, ${state.cannonFlash})`;
+        ctx.beginPath();
+        ctx.arc(80 + rx, 0, 14 * state.cannonFlash, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // MG Flash (Hold Pos 5)
+      if (state.mgFiring && Math.sin(state.mgPhase) > 0) {
+        ctx.fillStyle = 'rgba(255, 220, 100, 0.9)';
+        ctx.beginPath();
+        ctx.arc(49, 7.5, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Rounded Mantlet
+      ctx.fillStyle = '#c8a878';
+      ctx.beginPath();
+      ctx.roundRect(14, -13, 12, 26, 5);
+      ctx.fill();
+      ctx.stroke();
+
+      // Trapezoidal Turret Hull
+      ctx.fillStyle = '#d1b280';
+      ctx.strokeStyle = '#4f3f27';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-28, -18);
+      ctx.lineTo(18, -14);
+      ctx.lineTo(18, 14);
+      ctx.lineTo(-28, 18);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Smoke Dischargers on Turret Sides
+      ctx.fillStyle = '#5e523e';
+      ctx.fillRect(-4, -21, 10, 3);
+      ctx.fillRect(-4, 18, 10, 3);
+
+      // Commander Cupola + Hatches + Antennas
+      ctx.fillStyle = '#a78859';
+      ctx.beginPath(); ctx.arc(-4, -7, 6.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(-4, 7, 4, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#2d3136';
+      ctx.beginPath(); ctx.arc(-20, -10, 2.2, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(-20, 10, 2.2, 0, Math.PI * 2); ctx.fill();
+
+      // "145" Turret Marking
+      ctx.fillStyle = '#2b2620';
+      ctx.font = 'bold 9px monospace';
+      ctx.fillText('145', -18, 3);
+
+      ctx.restore();
+      ctx.restore();
+    }
+
+    let lastTs = performance.now();
+    function tick(now) {
+      const dt = Math.min(0.05, (now - lastTs) / 1000);
+      lastTs = now;
+
+      applyKeyboardInput();
+
+      // Auto-drive patrol pattern
+      if (state.autoDrive && !state.estop && !draggingStick) {
+        state.autoDriveTime += dt;
+        state.ch1 = 1780;
+        state.ch2 = Math.round(1500 + Math.sin(state.autoDriveTime * 1.1) * 260);
+        updateStickKnob((state.ch2 - 1500) / 500, -(state.ch1 - 1500) / 500);
+      }
+
+      // 1. Deadband + Differential Mixing (v6 SSOT: CH1 = Gáz, CH2 = Kormányzás)
+      let rawTh = state.ch1 - 1500;
+      let rawSt = state.ch2 - 1500;
+      if (Math.abs(rawTh) < state.deadband) rawTh = 0;
+      if (Math.abs(rawSt) < state.deadband) rawSt = 0;
+      const stScaled = rawSt * (state.mixRatio / 100);
+      const scale = state.maxSpd / 100;
+      const targetD6 = state.estop ? 1500 : Math.round(1500 + Math.max(-500, Math.min(500, rawTh + stScaled)) * scale);
+      const targetD7 = state.estop ? 1500 : Math.round(1500 + Math.max(-500, Math.min(500, rawTh - stScaled)) * scale);
+
+      // 2. Slew-Rate Ramping (3000 KV protection)
+      const maxStep = (120 + (state.slewRate / 100) * 1800) * dt;
+      const ramp = (c, t) => Math.abs(t - c) <= maxStep ? t : c + Math.sign(t - c) * maxStep;
+      state.d6 = ramp(state.d6, targetD6);
+      state.d7 = ramp(state.d7, targetD7);
+      state.d9 = state.estop ? 1500 : Math.max(1400, Math.min(1600, state.d9Target));
+
+      // 3. Tank Kinematics from D6/D7 and Turret rotation from D9
+      const vL = (state.d6 - 1500) / 500; // -1..1
+      const vR = (state.d7 - 1500) / 500; // -1..1
+      const linVel = ((vL + vR) * 0.5) * 125;
+      const angVel = ((vL - vR) * 0.5) * 2.2;
+      state.hullAngle += angVel * dt;
+      state.x += Math.cos(state.hullAngle) * linVel * dt;
+      state.y += Math.sin(state.hullAngle) * linVel * dt;
+
+      // Wrap around arena bounds cleanly
+      const hw = (canvas.clientWidth || 600) / 2 - 30;
+      const hh = (canvas.clientHeight || 460) / 2 - 30;
+      if (state.x > hw) state.x = -hw; if (state.x < -hw) state.x = hw;
+      if (state.y > hh) state.y = -hh; if (state.y < -hh) state.y = hh;
+
+      state.trackPhaseL += vL * 95 * dt;
+      state.trackPhaseR += vR * 95 * dt;
+      if (Math.abs(vL) > 0.05 || Math.abs(vR) > 0.05) {
+        if (Math.random() < 0.35) {
+          state.tracks.push({ x: state.x, y: state.y, a: state.hullAngle, alpha: 1 });
+          if (state.tracks.length > 70) state.tracks.shift();
+        }
+      }
+      for (const tr of state.tracks) tr.alpha = Math.max(0, tr.alpha - dt * 0.25);
+
+      const d9Norm = (state.d9 - 1500) / 100; // -1..1 within 1400..1600
+      if (state.turretReturning && !state.estop) {
+        const diff = Math.atan2(Math.sin(-state.turretRelAngle), Math.cos(-state.turretRelAngle));
+        const step = 1.6 * dt;
+        if (Math.abs(diff) <= step) {
+          state.turretRelAngle = 0;
+          state.turretReturning = false;
+          setSmartStatus('Torony 0° kész');
+        } else {
+          state.turretRelAngle += Math.sign(diff) * step;
+        }
+      } else {
+        state.turretRelAngle += d9Norm * 1.4 * dt;
+      }
+
+      // 4. Battery sag simulation
+      const load = (Math.abs(vL) + Math.abs(vR)) * 0.5;
+      state.vbat = 12.4 - load * 1.4 - (state.slewRate > 75 && load > 0.6 ? 1.7 : 0);
+      if (state.vbat < state.vmin) state.vmin = state.vbat;
+
+      // 5. Weapons animation
+      state.cannonFlash = Math.max(0, state.cannonFlash - dt * 4.5);
+      state.cannonRecoil = Math.max(0, state.cannonRecoil - dt * 32);
+      if (state.mgFiring) state.mgPhase += dt * 48;
+
+      // 6. UI updates
+      renderBar('bar-ch1', 'txt-ch1', state.ch1);
+      renderBar('bar-ch2', 'txt-ch2', state.ch2);
+      renderBar('bar-d6', 'txt-d6', state.d6);
+      renderBar('bar-d7', 'txt-d7', state.d7);
+      renderBar('bar-d9', 'txt-d9', state.d9);
+      document.getElementById('lbl-d9').textContent = `${Math.round(state.d9)} µs`;
+      document.getElementById('lbl-maxspd').textContent = `${state.maxSpd}%`;
+      document.getElementById('lbl-slew').textContent = `${state.slewRate}%`;
+      document.getElementById('lbl-mix').textContent = `${state.mixRatio}%`;
+      const degH = Math.round(((state.hullAngle * 180 / Math.PI) % 360 + 360) % 360);
+      const degT = Math.round(((state.turretRelAngle * 180 / Math.PI) % 360 + 360) % 360);
+      document.getElementById('tank-hud').textContent = `X: ${Math.round(state.x)} • Y: ${Math.round(state.y)} • Irány: ${degH}° • Torony (D9): ${degT}°`;
+      updateBatteryPill();
+
+      drawMausTank();
+      requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+  </script>
+</body>
+</html>
