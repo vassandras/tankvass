@@ -28,9 +28,12 @@ data class PhoneSticks(
             estopActive = false
         )
         return DirectDriveFrame(
-            d6X10Us = (out.targetD6Us / 10f).roundToInt(),
-            d7X10Us = (out.targetD7Us / 10f).roundToInt(),
+            d6X10Us = towardNeutral(out.targetD6Us),
+            d7X10Us = towardNeutral(out.targetD7Us),
             d9X10Us = turretX10
         )
     }
+
+    /** A keret 10 µs-os lépésű; a kerekítés nem viheti a gázt a beállított végsebesség fölé. */
+    private fun towardNeutral(us: Int): Int = 150 + (us - 1500) / 10
 }

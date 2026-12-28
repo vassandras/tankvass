@@ -3,3 +3,4 @@
 -keepclassmembers class hu.maus145.dashboard.data.** { *; }
 -keepclassmembers class hu.maus145.dashboard.domain.** { *; }
 -dontwarn kotlin.jvm.internal.**
+-keepclassmembers class hu.maus145.dashboard.ui.components.TankSceneState$Host { @android.webkit.JavascriptInterface <methods>; }

@@ -70,7 +70,7 @@ class SimulatorTankTransport(
     private var directDriveActive = false
     private var directD6Us = 1500
     private var directD7Us = 1500
-    private var soundPos = 1
+    private var benediniPos = 1
     private var failSafeCount = 0
     private var battery = BatteryChemistry.LIPO_2S
     private var vminVolts = 11.8f * voltageScale
@@ -185,7 +185,7 @@ class SimulatorTankTransport(
             vbatVolts = vbat,
             vminVolts = vminVolts,
             slewRatePct = tuning.slewRatePct,
-            soundPos = soundPos,
+            benediniPos = benediniPos,
             failSafeCount = failSafeCount,
             logicVolts = if (logicBatteryLow) 9.2f else 11.9f,
             mcuTempC = 32 + (load * 4f).toInt(),
@@ -246,8 +246,8 @@ class SimulatorTankTransport(
         when {
             frame.size == 10 && b1 < 200 -> decodeAndApplyTuning(frame)
             frame.size == 7 && b1 == ProtocolConstants.CMD_TESTER_ID -> decodeTester(frame)
-            frame.size == 5 && b1 == ProtocolConstants.CMD_SOUND_ID -> {
-                soundPos = (frame[2].toInt() and 0xFF).coerceIn(1, 12)
+            frame.size == 5 && b1 == ProtocolConstants.CMD_BENEDINI_ID -> {
+                benediniPos = (frame[2].toInt() and 0xFF).coerceIn(1, 12)
             }
             frame.size == 4 && b1 == ProtocolConstants.CMD_SYSTEM_ID -> {
                 when (frame[2].toInt() and 0xFF) {
@@ -294,7 +294,7 @@ class SimulatorTankTransport(
             mixRatioPct = frame[6].toInt() and 0xFF,
             slewRatePct = frame[7].toInt() and 0xFF,
             auxCh3 = if ((aux and 0x0F) == 1) AuxCh3Mode.FAILSAFE_ARM else AuxCh3Mode.KILL_SWITCH,
-            auxCh4 = if (((aux ushr 4) and 0x0F) == 1) AuxCh4Mode.TURRET else AuxCh4Mode.NONE
+            auxCh4 = if (((aux ushr 4) and 0x0F) == 1) AuxCh4Mode.TURRET_SPINDLE_D9 else AuxCh4Mode.TBS5_SOUND_TRIGGER
         )
     }
 

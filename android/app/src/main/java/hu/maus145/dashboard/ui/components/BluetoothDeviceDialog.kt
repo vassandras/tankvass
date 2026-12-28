@@ -64,7 +64,7 @@ fun BluetoothDeviceDialog(
                         modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                     ) { Text("Lista frissítése") }
 
-                    if (uiState.transportMode == TransportMode.LIVE &&
+                    if (uiState.transportMode == TransportMode.HC05_LIVE &&
                         uiState.health.status == ConnectionStatus.CONNECTED
                     ) {
                         OutlinedButton(
@@ -83,13 +83,13 @@ fun BluetoothDeviceDialog(
                 } else {
                     val prioritized = uiState.pairedDevices.sortedByDescending { dev ->
                         when {
-                            dev.address == uiState.settings.lastTankAddress -> 2
+                            dev.address == uiState.settings.lastHc05Address -> 2
                             dev.name.contains("HC-05", ignoreCase = true) || dev.name.contains("HC05", ignoreCase = true) -> 1
                             else -> 0
                         }
                     }
                     val quickTarget = prioritized.firstOrNull {
-                        it.address == uiState.settings.lastTankAddress ||
+                        it.address == uiState.settings.lastHc05Address ||
                             it.name.contains("HC-05", ignoreCase = true) ||
                             it.name.contains("HC05", ignoreCase = true)
                     }
@@ -106,7 +106,7 @@ fun BluetoothDeviceDialog(
                         }
                     }
                     prioritized.forEach { dev: PairedBluetoothDevice ->
-                        val isLast = dev.address == uiState.settings.lastTankAddress
+                        val isLast = dev.address == uiState.settings.lastHc05Address
                         Surface(
                             shape = RoundedCornerShape(8.dp),
                             color = MaterialTheme.colorScheme.background,

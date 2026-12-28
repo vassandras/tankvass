@@ -63,7 +63,7 @@ object TelemetryParser {
             vbatVolts = vbat,
             vminVolts = vmin,
             slewRatePct = slew,
-            soundPos = bPos,
+            benediniPos = bPos,
             failSafeCount = fsCount,
             logicVolts = fields["LV"].toReading(),
             mcuTempC = mcuTemp,

@@ -1,7 +1,7 @@
 package hu.maus145.dashboard.protocol
 
 /**
- * Egyetlen igazságforrású (SSOT) bináris keret-enkódoló a vezérlő Bluetooth SPP kapcsolatához.
+ * Egyetlen igazságforrású (SSOT) bináris keret-enkódoló a 9600 bps HC-05 UART kapcsolathoz.
  */
 object MausProtocol {
 
@@ -51,7 +51,7 @@ object MausProtocol {
         frame: Ek2TesterFrame,
         d9SafeClamp: Boolean = true
     ): ByteArray {
-        val isD9 = frame.target == Ek2Target.D9_TURRET
+        val isD9 = frame.target == Ek2Target.D9_TURRET_SPINDLE
         val safeMode = if (isD9 && d9SafeClamp && frame.mode == Ek2Mode.TO_SWEEP) {
             Ek2Mode.NEUTRAL
         } else {
@@ -87,7 +87,7 @@ object MausProtocol {
         )
     }
 
-    fun encodeSound(frame: SoundFrame): ByteArray {
+    fun encodeBenedini(frame: BenediniFrame): ByteArray {
         val pos = frame.encoderPos.coerceIn(
             ProtocolConstants.ENCODER_POS_MIN,
             ProtocolConstants.ENCODER_POS_MAX
@@ -95,7 +95,7 @@ object MausProtocol {
         val action = frame.action.code.coerceIn(0, ProtocolConstants.MAX_PAYLOAD_BYTE)
         return byteArrayOf(
             ProtocolConstants.START_BYTE.toByte(),
-            ProtocolConstants.CMD_SOUND_ID.toByte(),
+            ProtocolConstants.CMD_BENEDINI_ID.toByte(),
             pos.toByte(),
             action.toByte(),
             ProtocolConstants.END_BYTE.toByte()

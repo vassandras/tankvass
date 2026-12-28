@@ -1,0 +1,108 @@
+package hu.maus145.dashboard
+
+import android.graphics.Bitmap
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+
+/** Végigjárja a képernyőket szimulátorban: botkormány → protokoll → szimulátor → telemetria → kijelzés. */
+@RunWith(AndroidJUnit4::class)
+class AppScreensTest {
+
+    @get:Rule
+    val rule = createAndroidComposeRule<MainActivity>()
+
+    @Test
+    fun homeShowsLivePartsAndHidesDrivingWhileStopped() {
+        rule.onNodeWithText("Szimulátor, nincs valódi tank").assertIsDisplayed()
+        waitForTankModel()
+        screenshot("1-fooldal")
+
+        rule.onNodeWithText("Hajtásakku").performClick()
+        rule.onNodeWithText("Eddigi legkisebb").assertIsDisplayed()
+        screenshot("2-fooldal-hajtasakku")
+
+        rule.onNodeWithText("VÉSZSTOP").performClick()
+        rule.onNodeWithText("A tank leállt").assertIsDisplayed()
+        assertTrue(rule.onAllNodesWithText("Vezetés indítása").fetchSemanticsNodes().isEmpty())
+        screenshot("3-fooldal-leallitva")
+        rule.onNodeWithText("Feloldás").performClick()
+
+        rule.onNodeWithContentDescription("Téma váltása").performClick()
+        Thread.sleep(1500)
+        screenshot("4-fooldal-vilagos")
+        rule.onNodeWithContentDescription("Téma váltása").performClick()
+    }
+
+    @Test
+    fun joystickDrivesTheSimulatedTankAndStopsIt() {
+        rule.onNodeWithText("Vezetés indítása").performClick()
+        waitForText("Bal 0%")
+        waitForTankModel()
+        val stick = rule.onNodeWithContentDescription("Menet, bal botkormány")
+
+        // Beltéri profil: 35%-os plafon, a 10 µs-os keretlépés miatt 34%
+        stick.performTouchInput { down(0, center); moveTo(0, Offset(center.x, 0f)) }
+        waitForText("Bal 34%")
+        waitForText("Jobb 34%")
+        screenshot("5-vezerles-elore")
+
+        stick.performTouchInput { up(0) }
+        waitForText("Bal 0%")
+
+        stick.performTouchInput { down(0, center); moveTo(0, Offset(center.x, 0f)) }
+        waitForText("Bal 34%")
+        rule.onNodeWithText("VÉSZSTOP").performTouchInput { down(1, center); up(1) }
+        waitForText("A tank leállt")
+        waitForText("Bal 0%")
+        screenshot("6-vezerles-leallitva")
+        stick.performTouchInput { up(0) }
+        rule.onNodeWithText("Feloldás").performClick()
+
+        rule.onNodeWithContentDescription("Gyors beállítások").performClick()
+        rule.onNodeWithText("Végsebesség").assertIsDisplayed()
+        screenshot("7-vezerles-beallitasok")
+        rule.onNodeWithContentDescription("Vissza a főoldalra").performClick()
+        waitForText("A tank állapota")
+    }
+
+    @Test
+    fun otherScreensOpenFromTheBottomBar() {
+        rule.onNodeWithText("Beállítások").performClick()
+        screenshot("8-beallitasok")
+        rule.onNodeWithText("Hang").performClick()
+        screenshot("9-hang")
+        rule.onNodeWithText("Telepítés").performClick()
+        screenshot("10-telepites")
+        rule.onNodeWithText("Szerviz").performClick()
+        rule.onNodeWithText("Próbák").assertIsDisplayed()
+        screenshot("11-szerviz")
+    }
+
+    private fun waitForText(text: String) = rule.waitUntil(15_000) {
+        rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+    }
+
+    /** A térbeli modell a saját WebView-jában tölt be, ezt a Compose nem tudja kivárni. */
+    private fun waitForTankModel() = Thread.sleep(12_000)
+
+    private fun screenshot(name: String) {
+        rule.waitForIdle()
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val dir = File(instrumentation.targetContext.filesDir, "screens").apply { mkdirs() }
+        val image = instrumentation.uiAutomation.takeScreenshot()
+        File(dir, "$name.png").outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+}

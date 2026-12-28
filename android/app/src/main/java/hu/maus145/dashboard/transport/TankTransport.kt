@@ -5,7 +5,7 @@ import kotlinx.coroutines.flow.StateFlow
 
 enum class TransportMode {
     SIMULATOR,
-    LIVE
+    HC05_LIVE
 }
 
 enum class ConnectionStatus {
@@ -28,12 +28,12 @@ data class ConnectionHealth(
     val lastError: String? = null
 ) {
     val isStaleWarning: Boolean
-        get() = mode == TransportMode.LIVE &&
+        get() = mode == TransportMode.HC05_LIVE &&
             status == ConnectionStatus.CONNECTED &&
             lastPacketAgeMs > 500L
 
     val isConnectionLost: Boolean
-        get() = mode == TransportMode.LIVE &&
+        get() = mode == TransportMode.HC05_LIVE &&
             status == ConnectionStatus.CONNECTED &&
             lastPacketAgeMs > 1500L
 }

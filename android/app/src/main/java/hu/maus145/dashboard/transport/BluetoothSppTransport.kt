@@ -25,8 +25,8 @@ import java.io.OutputStream
 import java.util.UUID
 
 /**
- * Bluetooth Classic SPP (RFCOMM) kapcsolat az ESP32-vezérlővel, Dispatchers.IO szálon (R08).
- * Ha a biztonságos csatlakozás nem sikerül, nem hitelesítettel is próbálkozik (VF-05).
+ * Valódi HC-05 Bluetooth Classic SPP (RFCOMM 9600 bps) transzport Dispatchers.IO szálon (R08).
+ * Tartalmazza a HC-05 klónokhoz szükséges insecure fallbackot is (VF-05).
  */
 class BluetoothSppTransport(
     private val context: Context,
@@ -39,9 +39,9 @@ class BluetoothSppTransport(
 
     private val _health = MutableStateFlow(
         ConnectionHealth(
-            mode = TransportMode.LIVE,
+            mode = TransportMode.HC05_LIVE,
             status = ConnectionStatus.DISCONNECTED,
-            deviceLabel = "Nincs kapcsolat a tankkal"
+            deviceLabel = "HC-05 nincs csatlakoztatva"
         )
     )
     override val health: StateFlow<ConnectionHealth> = _health.asStateFlow()
@@ -83,12 +83,12 @@ class BluetoothSppTransport(
     @SuppressLint("MissingPermission")
     override suspend fun connect(deviceAddress: String?): Result<Unit> = withContext(Dispatchers.IO) {
         if (deviceAddress.isNullOrBlank()) {
-            return@withContext Result.failure(IllegalArgumentException("Nincs kiválasztva Bluetooth-eszköz."))
+            return@withContext Result.failure(IllegalArgumentException("Nincs megadva HC-05 MAC-cím."))
         }
         disconnect()
 
         _health.value = ConnectionHealth(
-            mode = TransportMode.LIVE,
+            mode = TransportMode.HC05_LIVE,
             status = ConnectionStatus.CONNECTING,
             deviceLabel = "Csatlakozás: $deviceAddress"
         )
@@ -111,19 +111,19 @@ class BluetoothSppTransport(
             _telemetry.update { it.copy(estopActive = null, stopReason = null) } // Előző kapcsolat visszaigazolása nem érvényes
 
             _health.value = ConnectionHealth(
-                mode = TransportMode.LIVE,
+                mode = TransportMode.HC05_LIVE,
                 status = ConnectionStatus.CONNECTED,
-                deviceLabel = "${device.name ?: "Tank"} ($deviceAddress)",
+                deviceLabel = "${device.name ?: "HC-05"} ($deviceAddress)",
                 lastPacketAgeMs = 0L
             )
-            appendLog("Csatlakozva: $deviceAddress")
+            appendLog("HC-05 csatlakozva: $deviceAddress (9600 bps)")
             startReaderLoop(activeSocket)
             startAgeWatcher()
             Result.success(Unit)
         } catch (se: SecurityException) {
             val msg = "Hiányzó Bluetooth jogosultság: ${se.message ?: "SecurityException"}"
             _health.value = ConnectionHealth(
-                mode = TransportMode.LIVE,
+                mode = TransportMode.HC05_LIVE,
                 status = ConnectionStatus.ERROR,
                 deviceLabel = "Jogosultsági hiba",
                 lastError = msg
@@ -131,9 +131,9 @@ class BluetoothSppTransport(
             appendLog("ERR: $msg")
             Result.failure(se)
         } catch (io: IOException) {
-            val msg = "Kapcsolódási hiba: ${io.message ?: "IOException"}"
+            val msg = "HC-05 kapcsolódási hiba: ${io.message ?: "IOException"}"
             _health.value = ConnectionHealth(
-                mode = TransportMode.LIVE,
+                mode = TransportMode.HC05_LIVE,
                 status = ConnectionStatus.ERROR,
                 deviceLabel = "Kapcsolódási hiba",
                 lastError = msg
@@ -161,16 +161,16 @@ class BluetoothSppTransport(
         outputStream = null
         socket = null
         _health.value = ConnectionHealth(
-            mode = TransportMode.LIVE,
+            mode = TransportMode.HC05_LIVE,
             status = ConnectionStatus.DISCONNECTED,
-            deviceLabel = "Kapcsolat bontva"
+            deviceLabel = "HC-05 bontva"
         )
     }
 
     override suspend fun sendFrame(frame: ByteArray): Result<Unit> = withContext(Dispatchers.IO) {
         val out = outputStream
         if (out == null || _health.value.status != ConnectionStatus.CONNECTED) {
-            return@withContext Result.failure(IllegalStateException("Nincs kapcsolat a tankkal."))
+            return@withContext Result.failure(IllegalStateException("Nincs aktív HC-05 kapcsolat."))
         }
         return@withContext try {
             out.write(frame)
@@ -178,7 +178,7 @@ class BluetoothSppTransport(
             appendLog("TX: ${frame.joinToString(",") { (it.toInt() and 0xFF).toString() }}")
             Result.success(Unit)
         } catch (io: IOException) {
-            val msg = "Bluetooth írási hiba: ${io.message ?: "IOException"}"
+            val msg = "HC-05 írási hiba: ${io.message ?: "IOException"}"
             _health.update { it.copy(status = ConnectionStatus.ERROR, lastError = msg) }
             appendLog("ERR: $msg")
             Result.failure(io)
@@ -205,7 +205,7 @@ class BluetoothSppTransport(
                     }
                 }
             } catch (io: IOException) {
-                val msg = "A kapcsolat megszakadt: ${io.message ?: "IOException"}"
+                val msg = "HC-05 kapcsolat megszakadt: ${io.message ?: "IOException"}"
                 _health.update { it.copy(status = ConnectionStatus.ERROR, lastError = msg) }
                 appendLog("ERR: $msg")
             }
@@ -221,7 +221,7 @@ class BluetoothSppTransport(
                     if (it.status == ConnectionStatus.CONNECTED) it.copy(lastPacketAgeMs = age) else it
                 }
                 if (age > 1500L && _health.value.status == ConnectionStatus.CONNECTED) {
-                    appendLog("WARN: 1500 ms-nál hosszabb csend — elárvult socket lezárása.")
+                    appendLog("WARN: HC-05 > 1500 ms csend — elárvult socket lezárása.")
                     disconnect()
                     break
                 }

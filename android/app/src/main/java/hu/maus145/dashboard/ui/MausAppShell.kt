@@ -34,20 +34,18 @@ import androidx.compose.ui.unit.sp
 import hu.maus145.dashboard.data.DrivingProfileId
 import hu.maus145.dashboard.data.TurretHomeMode
 import hu.maus145.dashboard.domain.BatteryChemistry
-import hu.maus145.dashboard.protocol.Ek2Mode
-import hu.maus145.dashboard.protocol.Ek2Target
 import hu.maus145.dashboard.protocol.TuningFrame
-import hu.maus145.dashboard.transport.ConnectionStatus
-import hu.maus145.dashboard.transport.TransportMode
 import hu.maus145.dashboard.ui.components.BluetoothDeviceDialog
-import hu.maus145.dashboard.ui.components.TopBarUiState
 import hu.maus145.dashboard.ui.components.TopStatusBar
 import hu.maus145.dashboard.ui.components.WiringGuideSheet
-import hu.maus145.dashboard.ui.screens.ControlTestScreen
-import hu.maus145.dashboard.ui.screens.OverviewScreen
+import hu.maus145.dashboard.ui.screens.DriveScreen
+import hu.maus145.dashboard.ui.screens.HomeScreen
 import hu.maus145.dashboard.ui.screens.ProgrammingScreen
+import hu.maus145.dashboard.ui.screens.ServiceActions
+import hu.maus145.dashboard.ui.screens.ServicePanel
 import hu.maus145.dashboard.ui.screens.SettingsScreen
 import hu.maus145.dashboard.ui.screens.SoundTestScreen
+import hu.maus145.dashboard.ui.theme.MausTheme
 
 @Composable
 fun MausAppShell(
@@ -56,12 +54,14 @@ fun MausAppShell(
     onRequestBluetoothPermissions: () -> Unit,
     onRefreshPairedDevices: () -> Unit,
     onConnectHc05: (String) -> Unit,
-    onDisconnectTank: () -> Unit,
+    onDisconnectHc05: () -> Unit,
     onSwitchToSimulator: () -> Unit,
     onToggleTheme: () -> Unit,
     onTriggerEstop: () -> Unit,
     onReleaseEstop: () -> Unit,
-    onVirtualSticksChanged: (Int, Int) -> Unit,
+    onDriveStick: (Float, Float) -> Unit,
+    onAimStick: (Float, Float) -> Unit,
+    onCenterTurret: () -> Unit,
     onApplyProfile: (DrivingProfileId) -> Unit,
     onSaveCustomProfile: () -> Unit,
     onUpdateTuning: (DrivingProfileId, TuningFrame) -> Unit,
@@ -70,21 +70,8 @@ fun MausAppShell(
     onZeroTurretReference: () -> Unit,
     onTriggerQuickSound: (Int) -> Unit,
     onMgHoldChanged: (Boolean) -> Unit,
-    onStartTurretHome: () -> Unit,
-    onToggleAutoDrive: (Boolean) -> Unit,
-    onStartAutoFire: () -> Unit,
-    onStartPreFlight: (Boolean) -> Unit,
-    onSimulateVoltageSag: () -> Unit,
-    onSimulateFailSafe: () -> Unit,
-    onResetVmin: () -> Unit,
+    service: ServiceActions,
     onToggleWiringItem: (String) -> Unit,
-    onClearEventLog: () -> Unit,
-    buildCsv: () -> String,
-    onSetEk2Mode: (Ek2Mode) -> Unit,
-    onSetEk2Target: (Ek2Target) -> Unit,
-    onSetEk2PulseX10: (Int) -> Unit,
-    onSetEk2SweepSpeed: (Int) -> Unit,
-    onSetD9SafeClamp: (Boolean) -> Unit,
     onTriggerBenediniSound: (Int) -> Unit,
     onBenediniHoldChanged: (Int, Boolean) -> Unit,
     onClearUartLog: () -> Unit,
@@ -94,11 +81,7 @@ fun MausAppShell(
     onTeachReadjustment: () -> Unit,
     onSendProgPulseD12: () -> Unit,
     onRefreshUsbDevices: () -> Unit,
-    onFlashFirmware: (Int, String, Int) -> Unit,
-    onTurretHoldChanged: (Int) -> Unit,
-    onToggleCh3KillSwitch: () -> Unit,
-    onToggleLogicBatteryLow: () -> Unit,
-    onToggleSimAudioMute: () -> Unit
+    onFlashFirmware: (Int, String, Int) -> Unit
 ) {
     var showWiringSheet by remember { mutableStateOf(false) }
     var showBluetoothDialog by remember { mutableStateOf(false) }
@@ -119,43 +102,43 @@ fun MausAppShell(
                 onRefreshPairedDevices()
             },
             onConnectDevice = onConnectHc05,
-            onDisconnect = onDisconnectTank,
+            onDisconnect = onDisconnectHc05,
             onSwitchToSimulator = onSwitchToSimulator,
             onDismiss = { showBluetoothDialog = false }
         )
     }
 
-    val topBarState = TopBarUiState(
-        isSimulatorMode = uiState.transportMode == TransportMode.SIMULATOR,
-        isHc05Connected = uiState.health.status == ConnectionStatus.CONNECTED,
-        lastPacketAgeMs = uiState.health.lastPacketAgeMs,
-        isStaleWarning = uiState.health.isStaleWarning,
-        vbatVolts = uiState.calibratedVbat,
-        vminVolts = uiState.calibratedVmin,
-        batteryPercent = uiState.batteryPercent,
-        vminAlarm = uiState.vminAlarm,
-        batteryChemistry = uiState.settings.batteryChemistry,
-        gndOk = true,
-        isEstopActive = uiState.isEstopActive,
-        isEstopUnconfirmed = uiState.isEstopActive &&
-            uiState.transportMode == TransportMode.LIVE &&
-            uiState.telemetry.estopActive != true,
-        stopReason = uiState.telemetry.stopReason,
-        darkTheme = uiState.settings.darkTheme
-    )
+    if (uiState.selectedDestination == MausDestination.DRIVE) {
+        // A vezetőnézet világos témában is sötét, hogy a térbeli kép és a kijelzések olvashatók legyenek.
+        MausTheme(darkTheme = true) {
+            DriveScreen(
+                uiState = uiState,
+                onExit = { onSelectDestination(MausDestination.OVERVIEW) },
+                onDriveStick = onDriveStick,
+                onAimStick = onAimStick,
+                onCenterTurret = onCenterTurret,
+                onFireCannon = { onTriggerQuickSound(3) },
+                onMgHoldChanged = onMgHoldChanged,
+                onEngineSound = { onTriggerBenediniSound(1) },
+                onApplyProfile = onApplyProfile,
+                onUpdateTuning = onUpdateTuning,
+                onTriggerEstop = onTriggerEstop,
+                onReleaseEstop = onReleaseEstop
+            )
+        }
+        return
+    }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val isCompactPhone = maxWidth < 600.dp
-        val isLandscape = maxWidth > maxHeight
         val isShortHeight = maxHeight < 500.dp
 
         Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
             topBar = {
                 TopStatusBar(
-                    state = topBarState,
-                    isCompactPhone = isCompactPhone,
-                    onToggleTransportMode = {
+                    uiState = uiState,
+                    onOpenConnection = {
                         onRequestBluetoothPermissions()
                         onRefreshPairedDevices()
                         showBluetoothDialog = true
@@ -168,7 +151,7 @@ fun MausAppShell(
             bottomBar = {
                 if (isCompactPhone) {
                     NavigationBar(
-                        containerColor = MaterialTheme.colorScheme.background,
+                        containerColor = MaterialTheme.colorScheme.surface,
                         tonalElevation = 0.dp
                     ) {
                         MausDestination.entries.forEach { dest ->
@@ -178,15 +161,15 @@ fun MausAppShell(
                                 icon = { Icon(dest.icon, contentDescription = dest.title) },
                                 label = {
                                     Text(
-                                        text = dest.shortTitle,
+                                        text = dest.title,
                                         maxLines = 1,
                                         softWrap = false,
-                                        fontSize = 11.sp
+                                        fontSize = 12.sp
                                     )
                                 },
                                 colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = Color.White,
-                                    selectedTextColor = MaterialTheme.colorScheme.onBackground,
+                                    selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    selectedTextColor = MaterialTheme.colorScheme.onSurface,
                                     indicatorColor = MaterialTheme.colorScheme.primaryContainer,
                                     unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                     unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
@@ -207,7 +190,7 @@ fun MausAppShell(
                         color = MaterialTheme.colorScheme.background,
                         modifier = Modifier
                             .fillMaxHeight()
-                            .width(if (isShortHeight) 62.dp else 80.dp)
+                            .width(if (isShortHeight) 62.dp else 96.dp)
                     ) {
                         Column(
                             modifier = Modifier
@@ -235,14 +218,14 @@ fun MausAppShell(
                                         Icon(
                                             imageVector = dest.icon,
                                             contentDescription = dest.title,
-                                            tint = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
+                                            tint = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                         if (!isShortHeight) {
                                             Text(
-                                                text = dest.shortTitle,
+                                                text = dest.title,
                                                 maxLines = 1,
                                                 softWrap = false,
-                                                fontSize = 10.sp,
+                                                fontSize = 12.sp,
                                                 color = if (selected) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                         }
@@ -253,21 +236,17 @@ fun MausAppShell(
                     }
                 }
 
-                val contentMod = Modifier
+                val scrollMod = Modifier
                     .weight(1f)
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
-                    .padding(16.dp)
+                val contentMod = scrollMod.padding(16.dp)
 
                 when (uiState.selectedDestination) {
-                    MausDestination.OVERVIEW -> OverviewScreen(
+                    MausDestination.OVERVIEW -> HomeScreen(
                         uiState = uiState,
-                        isLandscape = isLandscape,
-                        onResetVmin = onResetVmin,
-                        onOpenWiringGuide = { showWiringSheet = true },
-                        onClearEventLog = onClearEventLog,
-                        buildCsv = buildCsv,
-                        modifier = contentMod
+                        onStartDriving = { onSelectDestination(MausDestination.DRIVE) },
+                        modifier = scrollMod
                     )
                     MausDestination.SETTINGS -> SettingsScreen(
                         uiState = uiState,
@@ -279,29 +258,7 @@ fun MausAppShell(
                         onZeroTurretReference = onZeroTurretReference,
                         modifier = contentMod
                     )
-                    MausDestination.CONTROL_TEST -> ControlTestScreen(
-                        uiState = uiState,
-                        isLandscape = isLandscape,
-                        onVirtualSticksChanged = onVirtualSticksChanged,
-                        onTurretHoldChanged = onTurretHoldChanged,
-                        onFireCannon = { onTriggerQuickSound(3) },
-                        onMgHoldChanged = onMgHoldChanged,
-                        onToggleCh3KillSwitch = onToggleCh3KillSwitch,
-                        onToggleLogicBatteryLow = onToggleLogicBatteryLow,
-                        onToggleSimAudioMute = onToggleSimAudioMute,
-                        onStartTurretHome = onStartTurretHome,
-                        onToggleAutoDrive = onToggleAutoDrive,
-                        onStartAutoFire = onStartAutoFire,
-                        onStartPreFlight = onStartPreFlight,
-                        onSimulateVoltageSag = onSimulateVoltageSag,
-                        onSimulateFailSafe = onSimulateFailSafe,
-                        onSetEk2Mode = onSetEk2Mode,
-                        onSetEk2Target = onSetEk2Target,
-                        onSetEk2PulseX10 = onSetEk2PulseX10,
-                        onSetEk2SweepSpeed = onSetEk2SweepSpeed,
-                        onSetD9SafeClamp = onSetD9SafeClamp,
-                        modifier = contentMod
-                    )
+                    MausDestination.DRIVE -> Unit // Fent, teljes képernyőn jelenik meg
                     MausDestination.SOUND_TEST -> SoundTestScreen(
                         uiState = uiState,
                         onTriggerSound = onTriggerBenediniSound,
@@ -318,6 +275,9 @@ fun MausAppShell(
                         onSendProgPulseD12 = onSendProgPulseD12,
                         onRefreshUsbDevices = onRefreshUsbDevices,
                         onFlashFirmware = onFlashFirmware,
+                        servicePanel = {
+                            ServicePanel(uiState, service, onOpenWiringGuide = { showWiringSheet = true })
+                        },
                         modifier = contentMod
                     )
                 }

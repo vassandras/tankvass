@@ -23,6 +23,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import hu.maus145.dashboard.transport.TransportMode
 import hu.maus145.dashboard.ui.MausAppShell
 import hu.maus145.dashboard.ui.TankViewModel
+import hu.maus145.dashboard.ui.screens.ServiceActions
 import hu.maus145.dashboard.ui.theme.MausTheme
 
 class MainActivity : ComponentActivity() {
@@ -42,6 +43,27 @@ class MainActivity : ComponentActivity() {
         if (intent?.action == UsbManager.ACTION_USB_DEVICE_ATTACHED) {
             viewModel.onUsbArduinoAttached()
         }
+
+        val service = ServiceActions(
+            onResetVmin = viewModel::resetVmin,
+            onTurretHoldChanged = viewModel::setTurretManualHold,
+            onStartTurretHome = viewModel::startTurretHome,
+            onToggleAutoDrive = { viewModel.toggleAutoDrive(elevatedTracksConfirmed = true) },
+            onStartAutoFire = viewModel::startAutoFire,
+            onStartPreFlight = { viewModel.startPreFlightCheck(elevatedTracksConfirmed = true) },
+            onToggleCh3KillSwitch = viewModel::toggleVirtualCh3KillSwitch,
+            onSimulateVoltageSag = viewModel::simulateVoltageSag,
+            onToggleLogicBatteryLow = viewModel::toggleSimulatedLogicBatteryLow,
+            onSimulateFailSafe = viewModel::simulateFailSafe,
+            onToggleSimAudioMute = viewModel::toggleSimAudioMute,
+            onSetEk2Mode = viewModel::setEk2Mode,
+            onSetEk2Target = viewModel::setEk2Target,
+            onSetEk2PulseX10 = viewModel::setEk2PulseX10,
+            onSetEk2SweepSpeed = viewModel::setEk2SweepSpeed,
+            onSetD9SafeClamp = viewModel::setD9SafeClamp,
+            onClearEventLog = viewModel::clearEventLog,
+            buildCsv = viewModel::buildEventLogCsv
+        )
 
         setContent {
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -78,13 +100,15 @@ class MainActivity : ComponentActivity() {
                         }
                     },
                     onRefreshPairedDevices = viewModel::refreshPairedDevices,
-                    onConnectHc05 = viewModel::connectTank,
-                    onDisconnectTank = viewModel::disconnectTank,
+                    onConnectHc05 = viewModel::connectHc05,
+                    onDisconnectHc05 = viewModel::disconnectHc05,
                     onSwitchToSimulator = { viewModel.switchTransportMode(TransportMode.SIMULATOR) },
                     onToggleTheme = viewModel::toggleTheme,
                     onTriggerEstop = viewModel::triggerEstop,
                     onReleaseEstop = viewModel::releaseEstop,
-                    onVirtualSticksChanged = viewModel::setSimulatorSticks,
+                    onDriveStick = viewModel::setDriveStick,
+                    onAimStick = viewModel::setAimStick,
+                    onCenterTurret = viewModel::centerTurret,
                     onApplyProfile = viewModel::applyProfile,
                     onSaveCustomProfile = viewModel::saveCustomProfile,
                     onUpdateTuning = viewModel::updateTuning,
@@ -93,21 +117,8 @@ class MainActivity : ComponentActivity() {
                     onZeroTurretReference = viewModel::zeroTurretReference,
                     onTriggerQuickSound = viewModel::triggerQuickSound,
                     onMgHoldChanged = viewModel::setMgHold,
-                    onStartTurretHome = viewModel::startTurretHome,
-                    onToggleAutoDrive = viewModel::toggleAutoDrive,
-                    onStartAutoFire = viewModel::startAutoFire,
-                    onStartPreFlight = viewModel::startPreFlightCheck,
-                    onSimulateVoltageSag = viewModel::simulateVoltageSag,
-                    onSimulateFailSafe = viewModel::simulateFailSafe,
-                    onResetVmin = viewModel::resetVmin,
+                    service = service,
                     onToggleWiringItem = viewModel::toggleWiringChecklist,
-                    onClearEventLog = viewModel::clearEventLog,
-                    buildCsv = viewModel::buildEventLogCsv,
-                    onSetEk2Mode = viewModel::setEk2Mode,
-                    onSetEk2Target = viewModel::setEk2Target,
-                    onSetEk2PulseX10 = viewModel::setEk2PulseX10,
-                    onSetEk2SweepSpeed = viewModel::setEk2SweepSpeed,
-                    onSetD9SafeClamp = viewModel::setD9SafeClamp,
                     onTriggerBenediniSound = viewModel::triggerBenediniSound,
                     onBenediniHoldChanged = viewModel::setBenediniHold,
                     onClearUartLog = viewModel::clearUartLog,
@@ -117,11 +128,7 @@ class MainActivity : ComponentActivity() {
                     onTeachReadjustment = viewModel::sendTeachReadjustment,
                     onSendProgPulseD12 = viewModel::sendBenediniProgPulseD12,
                     onRefreshUsbDevices = viewModel::refreshUsbDevices,
-                    onFlashFirmware = viewModel::flashFirmwareHex,
-                    onTurretHoldChanged = viewModel::setTurretManualHold,
-                    onToggleCh3KillSwitch = viewModel::toggleVirtualCh3KillSwitch,
-                    onToggleLogicBatteryLow = viewModel::toggleSimulatedLogicBatteryLow,
-                    onToggleSimAudioMute = viewModel::toggleSimAudioMute
+                    onFlashFirmware = viewModel::flashFirmwareHex
                 )
             }
         }
