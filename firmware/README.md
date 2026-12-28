@@ -12,6 +12,7 @@ Lefordul, a vezérlési logikája PC-n tesztelt, de **valódi hardveren még nem
 - A logika kap előbb tápot: az ESC-k már stabil 1500 µs mellett kapcsolhatók be. A bal INA226 figyeli a hajtásakkut.
 - Tolatás előre menet után csak 2 s semleges után (ESC-függő, állítható).
 - Oldalanként legfeljebb 60% kimenet, amíg a motor KV-ja ismeretlen (`OUTPUT_CEILING_PCT`).
+- Egyetlen telefon vezérelheti: az első csatlakozó. Telefoncsere vagy a párosítás törlése után az ESP32 BOOT gombját 3 s-ig nyomva kell tartani.
 - Lefagyáskor a watchdog újraindít; ehhez kell a 74HCT125 `/OE` külső felhúzása.
 
 ## Mi hiányzik
@@ -19,7 +20,6 @@ Lefordul, a vezérlési logikája PC-n tesztelt, de **valódi hardveren még nem
 - Hang, áram-, hő- és fordulatmérés, túláramvédelem. A bal INA226-ról csak a feszültséget olvassa.
 - A löveg-orsó tiltva van, amíg a végállások nincsenek bekötve.
 - ESC-tanítás az appból, vezeték nélküli frissítés.
-- **Bluetooth-hozzáférés védelme:** most bárki párosíthat a tankkal, padteszten kívül így nem használható.
 
 ## Fordítás
 

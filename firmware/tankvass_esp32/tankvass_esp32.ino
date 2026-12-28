@@ -1,17 +1,16 @@
-#include <BluetoothSerial.h>
 #include <Wire.h>
 #include <esp_task_wdt.h>
 #include "config.h"
 #include "control.h"
+#include "phone_link.h"
 #include "protocol.h"
 #include "rc_capture.h"
 
 static constexpr int PWM_HZ = 50;
 static constexpr int PWM_BITS = 16;
 
-static BluetoothSerial bt;
+static PhoneLink phone;
 static RcCapture rcCapture;
-static protocol::FrameParser parser;
 
 static portMUX_TYPE stateMux = portMUX_INITIALIZER_UNLOCKED;
 static control::Controller controller;
@@ -19,6 +18,7 @@ static control::RcInput lastRc;
 static control::Outputs lastOut;
 
 static float vbat = 0.0f, vmin = 0.0f; // 0 = nincs meres
+static volatile bool vminReset = false;
 
 static void writePulse(int pin, int us) { ledcWrite(pin, (uint32_t)us * (1UL << PWM_BITS) / (1000000UL / PWM_HZ)); }
 
@@ -71,6 +71,10 @@ static void sendTelemetry(uint32_t nowMs) {
   bool measured = readBusVolts(config::INA226_LEFT_ADDR, v);
   if (v < config::DRIVE_OFF_VOLTS) vbat = 0.0f; // Nincs meres vagy ki van kapcsolva a hajtas
   else vbat = vbat > 0.0f ? vbat * 0.85f + v * 0.15f : v;
+  if (vminReset) {
+    vminReset = false;
+    vmin = vbat;
+  }
   if (vbat > 0.0f && (vmin == 0.0f || vbat < vmin)) vmin = vbat;
   float vcc = analogReadMilliVolts(pins::SENSE_5V) * 2 / 1000.0f;
 
@@ -83,13 +87,19 @@ static void sendTelemetry(uint32_t nowMs) {
   int slew = controller.slew(), pos = controller.soundPos();
   portEXIT_CRITICAL(&stateMux);
 
-  if (!bt.hasClient()) return;
   char line[160];
   int n = snprintf(line, sizeof line,
                    "T:%d,%d,%d,%d;M:%d,%d;V:%.1f;VMIN:%.1f;S:%d;B:%d;FS:%u;E:%d;VCC:%.2f;TMP:%d;HZ:%d\r\n",
                    rc.us[0], rc.us[1], rc.us[2], rc.us[3], out.left, out.right, vbat, vmin, slew, pos, fs,
                    estop ? 1 : 0, vcc, (int)temperatureRead(), rxHz);
-  bt.write(reinterpret_cast<const uint8_t *>(line), n);
+  phone.send(line, n);
+}
+
+static void onFrame(const uint8_t *data, size_t n) {
+  if (n == 4 && data[1] == protocol::SYSTEM && data[2] == 2) vminReset = true;
+  portENTER_CRITICAL(&stateMux);
+  controller.handleFrame(data, n, millis());
+  portEXIT_CRITICAL(&stateMux);
 }
 
 void setup() {
@@ -113,19 +123,13 @@ void setup() {
   ESP_ERROR_CHECK(err);
   if (xTaskCreatePinnedToCore(controlTask, "control", 4096, nullptr, configMAX_PRIORITIES - 5, nullptr, 1) != pdPASS) abort();
   // A lassu Bluetooth-indulas elott mar stabil semleges jel megy az ESC-kre
-  bt.begin(config::BT_NAME);
+  phone.begin(onFrame);
 }
 
 void loop() {
   static uint32_t lastTelemetryMs = 0;
-  while (bt.available() > 0) {
-    if (!parser.push((uint8_t)bt.read())) continue;
-    if (parser.size() == 4 && parser.data()[1] == protocol::SYSTEM && parser.data()[2] == 2) vmin = vbat;
-    portENTER_CRITICAL(&stateMux);
-    controller.handleFrame(parser.data(), parser.size(), millis());
-    portEXIT_CRITICAL(&stateMux);
-  }
   uint32_t nowMs = millis();
+  phone.poll(nowMs);
   if (nowMs - lastTelemetryMs >= config::TELEMETRY_PERIOD_MS) {
     lastTelemetryMs = nowMs;
     sendTelemetry(nowMs);

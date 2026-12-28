@@ -4,6 +4,7 @@
 #include <initializer_list>
 #include <vector>
 #include "../tankvass_esp32/control.h"
+#include "../tankvass_esp32/phone_gate.h"
 
 using namespace control;
 
@@ -218,6 +219,15 @@ static void parserResyncsAfterNoise() {
     if (p.push((uint8_t)b)) { frames++; CHECK(p.size() == 4 && p.data()[1] == 202); }
   CHECK(frames == 2);
 }
+static void onlyFirstPhoneIsAccepted() {
+  PhoneGate g;
+  CHECK(g.pairingOpen() && !g.isOwner(0) && !g.isOwner(7));
+  CHECK(g.onConnect(7) && !g.pairingOpen());
+  CHECK(!g.onConnect(8) && !g.isOwner(8) && g.isOwner(7));
+  CHECK(!PhoneGate(7).onConnect(8)); // Ujrainditas utan is
+  g.clear();
+  CHECK(!g.isOwner(7) && g.onConnect(8));
+}
 static void survivesMillisWrap() {
   Controller c;
   RcInput rc;
@@ -247,7 +257,8 @@ int main() {
   drivePowerUpHoldsNeutralUntilCommandReleased();
   killedAppCommandNeedsRelease();
   parserResyncsAfterNoise();
+  onlyFirstPhoneIsAccepted();
   survivesMillisWrap();
-  printf(failures ? "SIKERTELEN: %d hiba\n" : "SIKERES: 17 teszt\n", failures);
+  printf(failures ? "SIKERTELEN: %d hiba\n" : "SIKERES: 18 teszt\n", failures);
   return failures != 0;
 }
