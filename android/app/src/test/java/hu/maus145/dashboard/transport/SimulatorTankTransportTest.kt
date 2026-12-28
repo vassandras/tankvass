@@ -1,5 +1,8 @@
 package hu.maus145.dashboard.transport
 
+import hu.maus145.dashboard.domain.BatteryChemistry
+import hu.maus145.dashboard.domain.BatteryEstimator
+import hu.maus145.dashboard.domain.VminAlarmLevel
 import hu.maus145.dashboard.protocol.Ek2Mode
 import hu.maus145.dashboard.protocol.Ek2Target
 import hu.maus145.dashboard.protocol.Ek2TesterFrame
@@ -8,7 +11,6 @@ import hu.maus145.dashboard.protocol.SystemCommand
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SimulatorTankTransportTest {
@@ -39,11 +41,18 @@ class SimulatorTankTransportTest {
     @Test
     fun voltageSagAndResetVminWork() = runTest {
         val sim = SimulatorTankTransport(TestScope(), autoStartLoop = false)
-        sim.triggerSimulatedVoltageSag()
-        assertTrue(sim.telemetry.value.vminVolts < 9.5f)
+        for (battery in BatteryChemistry.entries) {
+            fun alarm() = BatteryEstimator.evaluateVminAlarm(sim.telemetry.value.vminVolts, battery)
+            sim.setBattery(battery)
+            sim.stepSimulation(0.016f)
+            assertEquals(battery.name, VminAlarmLevel.OK, alarm())
 
-        sim.sendFrame(MausProtocol.encodeSystem(SystemCommand.RESET_VMIN))
-        sim.stepSimulation(0.016f)
-        assertTrue(sim.telemetry.value.vminVolts >= 11.0f)
+            sim.triggerSimulatedVoltageSag()
+            assertEquals(battery.name, VminAlarmLevel.CRITICAL, alarm())
+
+            sim.sendFrame(MausProtocol.encodeSystem(SystemCommand.RESET_VMIN))
+            sim.stepSimulation(0.016f)
+            assertEquals(battery.name, VminAlarmLevel.OK, alarm())
+        }
     }
 }

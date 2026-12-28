@@ -52,7 +52,7 @@ data class TopBarUiState(
     val vminVolts: Float = 11.8f,
     val batteryPercent: Int = 93,
     val vminAlarm: VminAlarmLevel = VminAlarmLevel.OK,
-    val batteryChemistry: BatteryChemistry = BatteryChemistry.LIPO_3S,
+    val batteryChemistry: BatteryChemistry = BatteryChemistry.LIPO_2S,
     val gndOk: Boolean = true,
     val isEstopActive: Boolean = false,
     val isEstopUnconfirmed: Boolean = false,
@@ -233,14 +233,18 @@ fun TopStatusBar(
                     style = TabularTelemetryStyle.copy(fontSize = 11.sp, color = mausColors.error)
                 )
             }
-        } else if (state.vminAlarm == VminAlarmLevel.WARNING) {
+        } else if (state.vminAlarm == VminAlarmLevel.WARNING || state.vminAlarm == VminAlarmLevel.WRONG_BATTERY) {
             Surface(
                 shape = RoundedCornerShape(10.dp),
                 color = mausColors.warning.copy(alpha = 0.16f),
                 border = BorderStroke(1.dp, mausColors.warning)
             ) {
                 Text(
-                    text = String.format(hu, "FIGYELEM VMIN: %.1f V (< %.1f V)", state.vminVolts, state.batteryChemistry.warnVolts),
+                    text = if (state.vminAlarm == VminAlarmLevel.WRONG_BATTERY) {
+                        "ROSSZ AKKUTÍPUS: ${state.batteryChemistry.displayName} van beállítva!"
+                    } else {
+                        String.format(hu, "FIGYELEM VMIN: %.1f V (< %.1f V)", state.vminVolts, state.batteryChemistry.warnVolts)
+                    },
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
                     style = TabularTelemetryStyle.copy(fontSize = 11.sp, color = mausColors.warning)
                 )

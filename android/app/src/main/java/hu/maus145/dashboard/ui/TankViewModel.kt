@@ -60,9 +60,9 @@ data class TankUiState(
     val settings: PersistedAppSettings = PersistedAppSettings(),
     val transportMode: TransportMode = TransportMode.SIMULATOR,
     val health: ConnectionHealth = ConnectionHealth(),
-    val telemetry: TelemetrySnapshot = TelemetrySnapshot(1500, 1500, 1500, 1500, 1500, 1500, 12.4f, 11.8f, 25, 1, 0),
-    val calibratedVbat: Float = 12.4f,
-    val calibratedVmin: Float = 11.8f,
+    val telemetry: TelemetrySnapshot = TelemetrySnapshot(1500, 1500, 1500, 1500, 1500, 1500, 8.3f, 8.0f, 25, 1, 0),
+    val calibratedVbat: Float = 8.3f,
+    val calibratedVmin: Float = 8.0f,
     val batteryPercent: Int = 93,
     val vminAlarm: VminAlarmLevel = VminAlarmLevel.OK,
     val isEstopActive: Boolean = false,
@@ -125,6 +125,7 @@ class TankViewModel(application: Application) : AndroidViewModel(application) {
     private fun observeSettings() {
         viewModelScope.launch {
             repository.settingsFlow.collectLatest { persisted ->
+                simulatorTransport.setBattery(persisted.batteryChemistry)
                 _uiState.update { state ->
                     val calVbat = BatteryEstimator.applyCalibration(state.telemetry.vbatVolts, persisted.vCalFactor)
                     val calVmin = BatteryEstimator.applyCalibration(state.telemetry.vminVolts, persisted.vCalFactor)
@@ -201,6 +202,8 @@ class TankViewModel(application: Application) : AndroidViewModel(application) {
                                 addEvent("TÁPELLÁTÁS", LogLevel.CRIT, "KRITIKUS VMIN < ${persisted.batteryChemistry.critVolts} V (${String.format(Locale.US, "%.1f", calVmin)} V)!")
                             VminAlarmLevel.WARNING ->
                                 addEvent("TÁPELLÁTÁS", LogLevel.WARN, "Figyelem: VMIN < ${persisted.batteryChemistry.warnVolts} V (${String.format(Locale.US, "%.1f", calVmin)} V).")
+                            VminAlarmLevel.WRONG_BATTERY ->
+                                addEvent("TÁPELLÁTÁS", LogLevel.WARN, "Rossz akkutípus: ${persisted.batteryChemistry.displayName} van beállítva, mért VMIN ${String.format(Locale.US, "%.1f", calVmin)} V.")
                             VminAlarmLevel.OK, VminAlarmLevel.NO_DATA -> Unit
                         }
                     }

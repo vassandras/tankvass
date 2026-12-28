@@ -166,7 +166,7 @@ fun OverviewScreen(
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             val voltColor = when (uiState.vminAlarm) {
                 VminAlarmLevel.OK -> mausColors.positive
-                VminAlarmLevel.WARNING, VminAlarmLevel.NO_DATA -> mausColors.warning
+                VminAlarmLevel.WARNING, VminAlarmLevel.WRONG_BATTERY, VminAlarmLevel.NO_DATA -> mausColors.warning
                 VminAlarmLevel.CRITICAL -> mausColors.error
             }
             val voltFraction = (uiState.batteryPercent / 100f).coerceIn(0f, 1f)

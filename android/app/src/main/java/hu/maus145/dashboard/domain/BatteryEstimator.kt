@@ -19,6 +19,9 @@ enum class VminAlarmLevel {
     /** Nincs mérés, vagy a hajtásakku ki van kapcsolva. */
     NO_DATA,
     OK,
+
+    /** A mért feszültség magasabb, mint amit a beállított akku leadhat: a riasztás nem védene. */
+    WRONG_BATTERY,
     WARNING,
     CRITICAL
 }
@@ -47,6 +50,7 @@ object BatteryEstimator {
             vminVolts <= 0f -> VminAlarmLevel.NO_DATA
             vminVolts < chemistry.critVolts -> VminAlarmLevel.CRITICAL
             vminVolts < chemistry.warnVolts -> VminAlarmLevel.WARNING
+            vminVolts > chemistry.fullVolts * 1.05f -> VminAlarmLevel.WRONG_BATTERY
             else -> VminAlarmLevel.OK
         }
     }

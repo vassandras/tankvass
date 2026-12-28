@@ -1,5 +1,6 @@
 package hu.maus145.dashboard.transport
 
+import hu.maus145.dashboard.domain.BatteryChemistry
 import hu.maus145.dashboard.domain.TankMixer
 import hu.maus145.dashboard.protocol.AuxCh3Mode
 import hu.maus145.dashboard.protocol.AuxCh4Mode
@@ -8,6 +9,7 @@ import hu.maus145.dashboard.protocol.ProtocolConstants
 import hu.maus145.dashboard.protocol.SystemCommand
 import hu.maus145.dashboard.protocol.TelemetrySnapshot
 import hu.maus145.dashboard.protocol.TuningFrame
+import java.util.Locale
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -40,7 +42,7 @@ class SimulatorTankTransport(
     override val health: StateFlow<ConnectionHealth> = _health.asStateFlow()
 
     private val _telemetry = MutableStateFlow(
-        TelemetrySnapshot(1500, 1500, 1500, 1500, 1500, 1500, 12.4f, 11.8f, 25, 1, 0)
+        TelemetrySnapshot(1500, 1500, 1500, 1500, 1500, 1500, 8.3f, 8.0f, 25, 1, 0)
     )
     override val telemetry: StateFlow<TelemetrySnapshot> = _telemetry.asStateFlow()
 
@@ -64,7 +66,11 @@ class SimulatorTankTransport(
     private var directD7Us = 1500
     private var benediniPos = 1
     private var failSafeCount = 0
-    private var vminVolts = 11.8f
+    private var battery = BatteryChemistry.LIPO_2S
+    private var vminVolts = 11.8f * voltageScale
+
+    /** A modell 12 V-os akkura készült; 2S-nél arányosan kisebb feszültséget ad. */
+    private val voltageScale: Float get() = battery.critVolts / BatteryChemistry.LIPO_3S.critVolts
     private var ch3KillSwitch = false
     private var vccFaultActive = false
     private var loopJob: Job? = null
@@ -90,10 +96,17 @@ class SimulatorTankTransport(
         ch2Us = newCh2Us.coerceIn(1000, 2000)
     }
 
+    fun setBattery(chemistry: BatteryChemistry) {
+        if (battery == chemistry) return
+        battery = chemistry
+        vminVolts = 11.8f * voltageScale
+        _telemetry.update { it.copy(vbatVolts = 12.4f * voltageScale, vminVolts = vminVolts) }
+    }
+
     fun triggerSimulatedVoltageSag() {
-        vminVolts = 9.2f
-        _telemetry.update { it.copy(vbatVolts = 11.1f, vminVolts = 9.2f) }
-        appendLog("SIM PWR: Terheléses feszültségesés szimulálva (VMIN = 9.2 V)")
+        vminVolts = battery.critVolts - 0.3f
+        _telemetry.update { it.copy(vbatVolts = 11.1f * voltageScale, vminVolts = vminVolts) }
+        appendLog("SIM PWR: Terheléses feszültségesés szimulálva (VMIN = ${String.format(Locale.US, "%.1f", vminVolts)} V)")
     }
 
     fun triggerSimulatedFailSafe() {
@@ -152,7 +165,7 @@ class SimulatorTankTransport(
         d7Us = TankMixer.stepSlewRate(d7Us, targetD7, tuning.slewRatePct, dtSeconds)
 
         val load = (abs(d6Us - 1500) + abs(d7Us - 1500)) / 1000f
-        val vbat = (12.4f - load * 1.4f - if (tuning.slewRatePct > 75 && load > 0.6f) 1.6f else 0f)
+        val vbat = (12.4f - load * 1.4f - if (tuning.slewRatePct > 75 && load > 0.6f) 1.6f else 0f) * voltageScale
             .coerceAtLeast(8.8f)
         if (vbat < vminVolts) {
             vminVolts = vbat

@@ -33,6 +33,7 @@ class BatteryEstimatorTest {
         assertEquals(VminAlarmLevel.WARNING, BatteryEstimator.evaluateVminAlarm(6.9f, BatteryChemistry.LIPO_2S))
         assertEquals(VminAlarmLevel.CRITICAL, BatteryEstimator.evaluateVminAlarm(6.3f, BatteryChemistry.LIPO_2S))
         assertEquals(VminAlarmLevel.CRITICAL, BatteryEstimator.evaluateVminAlarm(7.4f, BatteryChemistry.LIPO_3S))
+        assertEquals(VminAlarmLevel.WRONG_BATTERY, BatteryEstimator.evaluateVminAlarm(9.6f, BatteryChemistry.LIPO_2S))
         assertEquals(VminAlarmLevel.NO_DATA, BatteryEstimator.evaluateVminAlarm(0f, BatteryChemistry.LIPO_2S))
     }
 }

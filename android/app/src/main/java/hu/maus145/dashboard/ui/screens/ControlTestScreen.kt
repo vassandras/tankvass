@@ -214,7 +214,7 @@ fun ControlTestScreen(
                             OutlinedButton(
                                 onClick = onSimulateVoltageSag,
                                 modifier = Modifier.defaultMinSize(minHeight = 48.dp)
-                            ) { Text("VMIN <9,5V") }
+                            ) { Text("VMIN esés") }
 
                             OutlinedButton(
                                 onClick = onToggleVccFault,
