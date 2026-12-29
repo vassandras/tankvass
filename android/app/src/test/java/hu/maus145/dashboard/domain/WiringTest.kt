@@ -90,7 +90,7 @@ class WiringTest {
 
     @Test
     fun everyPowerPathStartsAtTheBattery() {
-        val powered = WIRING_LINKS.filterNot { it.isSignal }.associate { it.to to it.from }
+        val powered = WiringPart.LINKS.filterNot { it.isSignal }.associate { it.to to it.from }
         (WiringPart.entries - WiringPart.BATTERY - WiringPart.COMMON_MINUS).forEach { part ->
             assertTrue(part.name, generateSequence(part) { powered[it] }.contains(WiringPart.BATTERY))
         }

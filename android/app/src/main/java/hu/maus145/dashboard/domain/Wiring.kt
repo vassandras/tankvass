@@ -83,36 +83,39 @@ enum class WiringPart(
     COMMON_MINUS(
         "Közös mínuszpont", 6, 0..3,
         listOf("Szabály" to "minden mínusz ide fut, kapcsoló és biztosíték nélkül")
-    )
+    );
+
+    companion object {
+        /** Itt van, mert fájlszintű értékként az elemek elkészülte előtt jönne létre. */
+        val LINKS = listOf(
+            WiringLink(BATTERY, LOGIC_SWITCH),
+            WiringLink(BATTERY, MAIN_FUSE),
+            WiringLink(LOGIC_SWITCH, AMPLIFIER),
+            WiringLink(LOGIC_SWITCH, CONVERTER),
+            WiringLink(CONVERTER, CONTROLLER),
+            WiringLink(MAIN_FUSE, MAIN_SWITCH),
+            WiringLink(MAIN_SWITCH, LEFT_SHUNT),
+            WiringLink(MAIN_SWITCH, RIGHT_SHUNT),
+            WiringLink(MAIN_SWITCH, TURRET_AND_GUN),
+            WiringLink(LEFT_SHUNT, LEFT_ESC),
+            WiringLink(RIGHT_SHUNT, RIGHT_ESC),
+            WiringLink(LEFT_ESC, LEFT_MOTOR),
+            WiringLink(RIGHT_ESC, RIGHT_MOTOR),
+            WiringLink(CONTROLLER, AMPLIFIER, isSignal = true),
+            WiringLink(CONTROLLER, LEFT_ESC, isSignal = true),
+            WiringLink(CONTROLLER, RIGHT_ESC, isSignal = true),
+            WiringLink(CONTROLLER, TURRET_AND_GUN, isSignal = true)
+        )
+    }
 }
+
+data class WiringLink(val from: WiringPart, val to: WiringPart, val isSignal: Boolean = false)
 
 private fun escDetails(gpio: Int) = listOf(
     "Típus" to "meglévő Modelcraft, EC3 csatlakozó",
     "Jel" to "GPIO$gpio, 74HCT125-ön át; jel és mínusz",
     "Fontos" to "a jelkábel piros szála kihúzva és szigetelve",
     "Beállítás" to "az ESC-kártyán LiPo 11,1 V"
-)
-
-data class WiringLink(val from: WiringPart, val to: WiringPart, val isSignal: Boolean = false)
-
-val WIRING_LINKS = listOf(
-    WiringLink(WiringPart.BATTERY, WiringPart.LOGIC_SWITCH),
-    WiringLink(WiringPart.BATTERY, WiringPart.MAIN_FUSE),
-    WiringLink(WiringPart.LOGIC_SWITCH, WiringPart.AMPLIFIER),
-    WiringLink(WiringPart.LOGIC_SWITCH, WiringPart.CONVERTER),
-    WiringLink(WiringPart.CONVERTER, WiringPart.CONTROLLER),
-    WiringLink(WiringPart.MAIN_FUSE, WiringPart.MAIN_SWITCH),
-    WiringLink(WiringPart.MAIN_SWITCH, WiringPart.LEFT_SHUNT),
-    WiringLink(WiringPart.MAIN_SWITCH, WiringPart.RIGHT_SHUNT),
-    WiringLink(WiringPart.MAIN_SWITCH, WiringPart.TURRET_AND_GUN),
-    WiringLink(WiringPart.LEFT_SHUNT, WiringPart.LEFT_ESC),
-    WiringLink(WiringPart.RIGHT_SHUNT, WiringPart.RIGHT_ESC),
-    WiringLink(WiringPart.LEFT_ESC, WiringPart.LEFT_MOTOR),
-    WiringLink(WiringPart.RIGHT_ESC, WiringPart.RIGHT_MOTOR),
-    WiringLink(WiringPart.CONTROLLER, WiringPart.AMPLIFIER, isSignal = true),
-    WiringLink(WiringPart.CONTROLLER, WiringPart.LEFT_ESC, isSignal = true),
-    WiringLink(WiringPart.CONTROLLER, WiringPart.RIGHT_ESC, isSignal = true),
-    WiringLink(WiringPart.CONTROLLER, WiringPart.TURRET_AND_GUN, isSignal = true)
 )
 
 /** Az ESP32 egy lába. A [firmwareName] a `config.h` neve; `null`, ha a tervben szerepel, de a firmware még nem használja. */

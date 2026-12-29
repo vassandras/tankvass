@@ -50,7 +50,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import hu.maus145.dashboard.domain.BOARD_PINS
 import hu.maus145.dashboard.domain.PowerUpStep
-import hu.maus145.dashboard.domain.WIRING_LINKS
 import hu.maus145.dashboard.domain.WiringLink
 import hu.maus145.dashboard.domain.WiringPart
 import hu.maus145.dashboard.domain.WiringState
@@ -126,7 +125,7 @@ private fun WiringDiagram(statuses: Map<WiringPart, WiringStatus>, selected: Wir
         val columnWidth = (maxWidth - COLUMN_GAP * (COLUMNS - 1)) / COLUMNS
         Canvas(Modifier.matchParentSize()) {
             // A nem élő vonal alul, hogy az élő mindig látszódjon
-            for (link in WIRING_LINKS.sortedBy { statuses.getValue(it.from).state == WiringState.POWERED }) {
+            for (link in WiringPart.LINKS.sortedBy { statuses.getValue(it.from).state == WiringState.POWERED }) {
                 val isLive = !link.isSignal && statuses.getValue(link.from).state == WiringState.POWERED
                 drawLink(link, columnWidth, if (link.isSignal) signalColor else if (isLive) liveColor else idleColor, if (isLive) 3.dp else 1.5.dp)
             }
