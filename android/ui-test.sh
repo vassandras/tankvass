@@ -13,6 +13,6 @@ adb logcat -d -v time > screens/logcat.txt
 adb exec-out run-as "$pkg" tar c -C files screens | tar x || echo "Nincs képernyőkép"
 if ! grep -q '^OK (' screens/result.txt; then
   echo "--- A képernyőteszt hibás, a WebView és az app naplója:"
-  grep -E 'chromium|cr_|WebView|AndroidRuntime|TestRunner' screens/logcat.txt | tail -80
+  grep -E 'chromium|cr_|WebView|AndroidRuntime|TestRunner' screens/logcat.txt | grep -vE '[[:space:]]at ' | tail -60
   exit 1
 fi
