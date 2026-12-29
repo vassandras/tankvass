@@ -79,6 +79,15 @@ class AppScreensTest {
         rule.onNodeWithText("Bekötési rajz").performClick()
         rule.onNodeWithText("Terv, hardveren még nincs kimérve.", substring = true).assertIsDisplayed()
         screenshot("13-bekotes")
+        rule.onNodeWithText("Koppints egy elemre a részletekért.").performScrollTo()
+        screenshot("19-bekotes-jelmagyarazat")
+        rule.onNodeWithContentDescription("Téma váltása").performClick()
+        screenshot("20-bekotes-vilagos")
+        rule.onNodeWithContentDescription("Téma váltása").performClick()
+
+        rule.onNode(hasText("Futaba R617FS") and hasClickAction()).performScrollTo().performClick()
+        rule.onNodeWithText("a jelek feszültsége nincs kimérve").assertIsDisplayed()
+        screenshot("21-bekotes-vevo")
 
         rule.onNode(hasText("Bal ESC") and hasClickAction()).performScrollTo().performClick()
         rule.onNodeWithText("GPIO25, 74HCT125-ön át; jel és mínusz").assertIsDisplayed()
@@ -91,6 +100,7 @@ class AppScreensTest {
         rule.onNodeWithText("Első bekapcsolás").performScrollTo()
         rule.onNodeWithText("A 40 A-es biztosíték a helyén van.").performScrollTo().performClick()
         rule.waitUntil(10_000) { rule.onAllNodes(hasText("A 40 A-es biztosíték a helyén van.") and isOn()).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithText("tönkreteszi az akkut.", substring = true).performScrollTo().assertIsDisplayed()
         rule.onNodeWithText("ESP32 lábak").performScrollTo()
         screenshot("15-elso-bekapcsolas")
         rule.onNodeWithText("A 40 A-es biztosíték a helyén van.").performScrollTo().performClick()
@@ -113,6 +123,7 @@ class AppScreensTest {
         setSlider("Végsebesség", 50f)
         waitForValue("Végsebesség", "50%")
         rule.waitUntil(10_000) { rule.onAllNodesWithText("max. 50%").fetchSemanticsNodes().isNotEmpty() }
+        rule.waitUntil(10_000) { rule.onAllNodesWithText("Szinkronban").fetchSemanticsNodes().isNotEmpty() }
         screenshot("16-beallitasok-egyeni")
 
         rule.onNodeWithText("Beltéri").performScrollTo().performClick()

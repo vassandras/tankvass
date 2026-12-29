@@ -30,6 +30,8 @@ data class MausSemanticColors(
     val onAccent: Color,
     val petrol: Color,
     val steelCyan: Color,
+    /** Jelvezeték a bekötési rajzon; a táptól és a mínusztól el kell válnia. */
+    val signalWire: Color,
     val surfaceLow: Color,
     val surfaceHigh: Color,
     val outlineHairline: Color
@@ -46,6 +48,7 @@ private val DarkMausSemanticColors = MausSemanticColors(
     onAccent = Color(0xFF0A1012),
     petrol = Color(0xFF03494E),
     steelCyan = Color(0xFF7CB3C4),
+    signalWire = Color(0xFFD59BEA),
     surfaceLow = Color(0xFF17191B),
     surfaceHigh = Color(0xFF23272B),
     outlineHairline = Color(0xFF2A2F35)
@@ -62,6 +65,7 @@ private val LightMausSemanticColors = MausSemanticColors(
     onAccent = Color(0xFFFFFFFF),
     petrol = Color(0xFF03494E),
     steelCyan = Color(0xFF2F6675),
+    signalWire = Color(0xFF8A3FA8),
     surfaceLow = Color(0xFFFFFFFF),
     surfaceHigh = Color(0xFFE7EBEE),
     outlineHairline = Color(0xFFD4DDE1)

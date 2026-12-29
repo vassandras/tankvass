@@ -12,8 +12,8 @@ android {
         applicationId = "hu.maus145.dashboard"
         minSdk = 26
         targetSdk = 35
-        versionCode = 19
-        versionName = "1.2.0-alpha.5"
+        versionCode = 20
+        versionName = "1.2.0-alpha.6"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

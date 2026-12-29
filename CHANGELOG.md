@@ -25,6 +25,7 @@ A nyitott feladatok, hardveres kérdések és architektúra-döntések a [ROADMA
 - **Szimulátor:** a firmware 60%-os plafonját és a tolatás előtti 2 s szünetet is követi, és áram-, hő- és toronyszögadatot ad.
 - **Végsebesség legfeljebb 60%** (volt 100%): a firmware sem enged többet, a mentett nagyobb értékek is 60%-ra csökkennek.
 - **Bekötési rajz:** az Áttekintés robbantott ábrájáról nyílik. Az akkutól a motorokig mutatja az elemeket, a vezetékeket, a biztosítékokat, az ESP32 lábait és az élő állapotot; amit nem mér szenzor, az „nincs adat”. Alatta az első bekapcsolás listája, három mért lépéssel. A régi Arduinós kapcsolási segédlet törölve. A rajz hardveren még nincs kimérve.
+- **Bekötési rajz kiegészítve:** a Futaba R617FS vevő, a PCM5102 hang-DAC, a végfok 2 A-es és a torony–löveg ág 10 A-es biztosítéka külön elem, és minden fogyasztó mínusza a közös pontra fut. A táp, a jel, a mínusz és a motorfázis külön színű és mintájú, jelmagyarázattal. A kikapcsolási szöveg megnevezi, hogy a bekapcsolva felejtett logika az akkut teszi tönkre.
 - **Telepítés, Szerviz fül:** ide került a szervoteszter, a próbák, a hibaszimuláció és az eseménynapló.
 - **Eltávolítva:** a régi Áttekintés és Irányítás teszt képernyő, a felülnézeti tankrajz és a három `e100_*.jpg`.
 - **CI:** képernyőteszt emulált telefonon, valódi képernyőképekkel.

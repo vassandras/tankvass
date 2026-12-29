@@ -44,6 +44,8 @@ class WiringTest {
         assertEquals(listOf(pins["ESC_LEFT"]), gpios(WiringPart.LEFT_ESC))
         assertEquals(listOf(pins["ESC_RIGHT"]), gpios(WiringPart.RIGHT_ESC))
         assertEquals(listOf(pins["TURRET"], pins["SPINDLE"]), gpios(WiringPart.TURRET_AND_GUN))
+        assertEquals((0..3).map { pins["RC[$it]"] }, gpios(WiringPart.RECEIVER))
+        assertEquals(BOARD_PINS.filter { it.use.startsWith("PCM5102") }.map { it.gpio }, gpios(WiringPart.AUDIO_DAC))
     }
 
     @Test
@@ -95,11 +97,77 @@ class WiringTest {
         assertEquals(WiringState.ALARM, status(WiringPart.LEFT_ESC, live.copy(stopReason = StopReason.OVERHEAT)).state)
     }
 
+    /** Az elem tápútja visszafelé az akkuig. */
+    private fun powerPath(part: WiringPart): List<WiringPart> {
+        val feeds = WiringPart.LINKS.filter { it.kind == LinkKind.POWER || it.kind == LinkKind.MOTOR_PHASE }
+        assertEquals("Egy elemnek egy tápja van", feeds.size, feeds.map { it.to }.toSet().size)
+        val source = feeds.associate { it.to to it.from }
+        return generateSequence(part) { source[it] }.toList()
+    }
+
+    private fun linked(kind: LinkKind) = WiringPart.LINKS.filter { it.kind == kind }.map { it.from to it.to }.toSet()
+
     @Test
     fun everyPowerPathStartsAtTheBattery() {
-        val powered = WiringPart.LINKS.filterNot { it.kind == LinkKind.SIGNAL }.associate { it.to to it.from }
-        (WiringPart.entries - WiringPart.BATTERY - WiringPart.COMMON_MINUS).forEach { part ->
-            assertTrue(part.name, generateSequence(part) { powered[it] }.contains(WiringPart.BATTERY))
+        (WiringPart.entries - WiringPart.COMMON_MINUS).forEach { assertEquals(it.name, WiringPart.BATTERY, powerPath(it).last()) }
+    }
+
+    @Test
+    fun everyFuseIsOnTheDiagramAndProtectsItsBranch() {
+        val ratings = mapOf(
+            WiringPart.MAIN_FUSE to "40 A", WiringPart.LOGIC_SWITCH to "5 A",
+            WiringPart.AMPLIFIER_FUSE to "2 A", WiringPart.TURRET_FUSE to "10 A"
+        )
+        ratings.forEach { (fuse, rating) -> assertTrue(fuse.name, "biztosíték" in fuse.label && rating in fuse.label) }
+        assertEquals(ratings.keys, WiringPart.entries.filter { "biztosíték" in it.label.lowercase() }.toSet())
+
+        fun fuses(part: WiringPart) = powerPath(part).filter { it in ratings }
+        assertEquals(listOf(WiringPart.AMPLIFIER_FUSE, WiringPart.LOGIC_SWITCH), fuses(WiringPart.AMPLIFIER))
+        assertEquals(listOf(WiringPart.TURRET_FUSE, WiringPart.MAIN_FUSE), fuses(WiringPart.TURRET_AND_GUN))
+        listOf(WiringPart.CONTROLLER, WiringPart.RECEIVER, WiringPart.AUDIO_DAC)
+            .forEach { assertEquals(it.name, listOf(WiringPart.LOGIC_SWITCH), fuses(it)) }
+        listOf(WiringPart.LEFT_MOTOR, WiringPart.RIGHT_MOTOR).forEach { assertEquals(it.name, listOf(WiringPart.MAIN_FUSE), fuses(it)) }
+    }
+
+    @Test
+    fun everyUnitOnTheBoardPinsIsOnTheDiagram() {
+        // Szenzorok, a 74HCT125 engedélyezése és a lap saját gombja: ezek a lábtáblázatban vannak, a rajzon nem külön elemek
+        val onlyInPinTable = setOf(4, 21, 22, 16, 0, 36, 39, 14, 5, 15)
+        val drawn = WiringPart.entries.flatMap { part ->
+            Regex("""GPIO(\d+)""").findAll(part.details.joinToString()).map { it.groupValues[1].toInt() }
         }
+        assertEquals(BOARD_PINS.map { it.gpio }.toSet() - onlyInPinTable, drawn.toSet())
+    }
+
+    @Test
+    fun signalsReachEveryControlledUnit() {
+        assertEquals(
+            setOf(
+                WiringPart.RECEIVER to WiringPart.CONTROLLER,
+                WiringPart.CONTROLLER to WiringPart.AUDIO_DAC,
+                WiringPart.AUDIO_DAC to WiringPart.AMPLIFIER,
+                WiringPart.CONTROLLER to WiringPart.LEFT_ESC,
+                WiringPart.CONTROLLER to WiringPart.RIGHT_ESC,
+                WiringPart.CONTROLLER to WiringPart.TURRET_AND_GUN
+            ),
+            linked(LinkKind.SIGNAL)
+        )
+    }
+
+    @Test
+    fun everyConsumerIsWiredToTheCommonMinus() {
+        // A biztosíték, a kapcsoló és a sönt a plusz ágban ül, a motor az ESC három fázisán
+        val withoutMinus = setOf(
+            WiringPart.LOGIC_SWITCH, WiringPart.MAIN_FUSE, WiringPart.AMPLIFIER_FUSE, WiringPart.TURRET_FUSE, WiringPart.MAIN_SWITCH,
+            WiringPart.LEFT_SHUNT, WiringPart.RIGHT_SHUNT, WiringPart.LEFT_MOTOR, WiringPart.RIGHT_MOTOR, WiringPart.COMMON_MINUS
+        )
+        assertEquals((WiringPart.entries - withoutMinus).map { it to WiringPart.COMMON_MINUS }.toSet(), linked(LinkKind.MINUS))
+        assertTrue(WiringPart.LINKS.filter { it.kind == LinkKind.MINUS }.none { it.isLive(WiringState.POWERED) })
+    }
+
+    @Test
+    fun partsDoNotCoverEachOther() {
+        val cells = WiringPart.entries.flatMap { part -> part.columns.map { part.row to it } }
+        assertEquals(cells.size, cells.toSet().size)
     }
 }

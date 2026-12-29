@@ -100,6 +100,7 @@ A lezárt kiadások története a [CHANGELOG.md](file:///e:/Dev/AppVass/CHANGELO
   - `[x]` 2. csomag: egyetlen 3S akku az appban és a firmware-ben.
   - `[x]` 3. csomag: élő bekötési rajz a robbantott ábráról nyitva, első bekapcsolási listával; a régi Arduinós segédlet törölve (a `D13`-at felülírja).
   - `[x]` 4. csomag: Beállítások az elfogadott terv szerint, csak 3S akkuval (a `D16` akkuválasztóját felülírja).
+  - `[x]` 5. csomag: a bekötési rajz kiegészítése (vevő, hang-DAC, 2 A és 10 A biztosíték, közös mínusz), vezetékfajtánként külön szín és minta; teszt ellenőrzi a teljességét.
   - `[ ]` Hang és Telepítés képernyő az elfogadott terv szerint.
   - `[ ]` Éles vezetés telefonról (külön jóváhagyással).
 

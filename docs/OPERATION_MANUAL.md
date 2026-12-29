@@ -91,7 +91,7 @@ flowchart LR
 * **`1. Áttekintés`:**
   * *Rendszerstátusz kártya:* `ÜZEMKÉSZ` / `VÉSZSTOP` badge, az E-100 „145” robbantott műszaki ábrája és 5 élő állapot-chip (`Torony D9`, `R617FS Hz`, `5,0V Sín`, `MCU °C`, `12V Hajtás`).
   * *Cockpit műszerek:* `AKKU` (aktuális `V` + `VMIN` mélypont, `< 10,5 V` sárga / `< 9,5 V` piros) és `HAJTÁS` (`%`, becsült `~RPM`, terheléses `ΔV`).
-  * *Műveleti sáv:* Élő `D6 / D7 / D9 / FS` sor, **`VMIN Reset`** (lenullázza a feszültség-mélypontot). A bekötési rajz az Áttekintés robbantott ábrájáról nyílik (**`Bekötési rajz`**).
+  * *Műveleti sáv:* Élő `D6 / D7 / D9 / FS` sor, **`VMIN Reset`** (lenullázza a feszültség-mélypontot). A bekötési rajz az Áttekintés robbantott ábrájáról nyílik (**`Bekötési rajz`**); a táp, a jel, a mínusz és a motorfázis külön színű és mintájú vonal.
   * *Eseménynapló (összecsukható):* Lenyitva mutatja az utolsó eseményeket; a fejlécben CSV megosztás és naplótörlés ikon található.
 * **`2. Beállítások`:**
   * *Vezetési profil:* `Beltéri` (`35%`), `Kültéri` (`60%`), `Egyéni`. A módosított csúszka magától az `Egyéni` profilba mentődik.

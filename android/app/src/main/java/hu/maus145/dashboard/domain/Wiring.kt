@@ -36,9 +36,13 @@ enum class WiringPart(
             "Hely" to "legfeljebb 15 cm-re az akkutól"
         )
     ),
+    AMPLIFIER_FUSE(
+        "2 A biztosíték", 2, 0..0,
+        listOf("Mit véd" to "a hang végfokot és a vezetékét", "Védelem" to "2 A", "Vezeték" to "20 AWG, forrasztott")
+    ),
     AMPLIFIER(
-        "Hang végfok", 2, 0..0,
-        listOf("Vezeték" to "20 AWG, forrasztott", "Védelem" to "saját 2 A-es biztosíték", "Hangjel" to "PCM5102 modulról")
+        "Hang végfok", 3, 0..0,
+        listOf("Vezeték" to "20 AWG, forrasztott", "Hangjel" to "a PCM5102 DAC analóg kimenetéről")
     ),
     CONVERTER(
         "5 V-os átalakító", 2, 1..1,
@@ -56,9 +60,25 @@ enum class WiringPart(
             "Mérés" to "a bal INA226 (0x40) feszültsége"
         )
     ),
+    RECEIVER(
+        "Futaba R617FS", 3, 1..1,
+        listOf(
+            "Jel" to "CH1–CH4: GPIO34, GPIO35, GPIO33, GPIO27, BSS138 szintillesztőn át",
+            "Táp" to "5,1 V az átalakítóról; a gyári leírás 4,8 V-os vagy 6,0 V-os tápot ad meg",
+            "Fontos" to "a jelek feszültsége nincs kimérve"
+        )
+    ),
     CONTROLLER(
-        "ESP32 és szintillesztők", 3, 0..1,
-        listOf("ESC-jelek" to "74HCT125, 330 Ω a jelszálban", "Futaba-jelek" to "BSS138")
+        "ESP32 vezérlő", 4, 1..1,
+        listOf("Táp" to "5,1 V az átalakítóról", "ESC-jelek" to "74HCT125, 330 Ω a jelszálban", "Futaba-jelek" to "BSS138 szintillesztő")
+    ),
+    AUDIO_DAC(
+        "PCM5102 DAC", 4, 0..0,
+        listOf(
+            "Jel" to "BCK GPIO18, LRCK GPIO19, DIN GPIO17",
+            "Táp" to "3,3 V az ESP32 lapról; javaslat, a megvett modul leírásával egyeztesd",
+            "Fontos" to "a firmware még nem ad ki hangot"
+        )
     ),
     LEFT_SHUNT(
         "Bal árammérő", 3, 2..2,
@@ -70,11 +90,17 @@ enum class WiringPart(
     ),
     LEFT_ESC("Bal ESC", 4, 2..2, escDetails(gpio = 25)),
     RIGHT_ESC("Jobb ESC", 4, 3..3, escDetails(gpio = 26)),
+    TURRET_FUSE(
+        "10 A biztosíték", 5, 1..1,
+        listOf(
+            "Mit véd" to "a torony és a löveg ágát, a főkapcsoló után",
+            "Védelem" to "legfeljebb 10 A, a végleges érték a motorok mérése után"
+        )
+    ),
     TURRET_AND_GUN(
-        "Torony és löveg", 5, 0..1,
+        "Torony és löveg", 5, 0..0,
         listOf(
             "Jel" to "GPIO23 torony, GPIO13 löveg, 74HCT125-ön át",
-            "Védelem" to "legfeljebb 10 A",
             "Fontos" to "a motorok kiméréséig ne kösd be"
         )
     ),
@@ -90,29 +116,36 @@ enum class WiringPart(
         val LINKS = listOf(
             WiringLink(BATTERY, LOGIC_SWITCH),
             WiringLink(BATTERY, MAIN_FUSE),
-            WiringLink(LOGIC_SWITCH, AMPLIFIER),
+            WiringLink(LOGIC_SWITCH, AMPLIFIER_FUSE),
+            WiringLink(AMPLIFIER_FUSE, AMPLIFIER),
             WiringLink(LOGIC_SWITCH, CONVERTER),
+            WiringLink(CONVERTER, RECEIVER),
             WiringLink(CONVERTER, CONTROLLER),
+            WiringLink(CONTROLLER, AUDIO_DAC),
             WiringLink(MAIN_FUSE, MAIN_SWITCH),
             WiringLink(MAIN_SWITCH, LEFT_SHUNT),
             WiringLink(MAIN_SWITCH, RIGHT_SHUNT),
-            WiringLink(MAIN_SWITCH, TURRET_AND_GUN),
+            WiringLink(MAIN_SWITCH, TURRET_FUSE),
+            WiringLink(TURRET_FUSE, TURRET_AND_GUN),
             WiringLink(LEFT_SHUNT, LEFT_ESC),
             WiringLink(RIGHT_SHUNT, RIGHT_ESC),
             WiringLink(LEFT_ESC, LEFT_MOTOR, LinkKind.MOTOR_PHASE),
             WiringLink(RIGHT_ESC, RIGHT_MOTOR, LinkKind.MOTOR_PHASE),
-            WiringLink(CONTROLLER, AMPLIFIER, LinkKind.SIGNAL),
+            WiringLink(RECEIVER, CONTROLLER, LinkKind.SIGNAL),
+            WiringLink(CONTROLLER, AUDIO_DAC, LinkKind.SIGNAL),
+            WiringLink(AUDIO_DAC, AMPLIFIER, LinkKind.SIGNAL),
             WiringLink(CONTROLLER, LEFT_ESC, LinkKind.SIGNAL),
             WiringLink(CONTROLLER, RIGHT_ESC, LinkKind.SIGNAL),
             WiringLink(CONTROLLER, TURRET_AND_GUN, LinkKind.SIGNAL)
-        )
+        ) + listOf(BATTERY, CONVERTER, AMPLIFIER, RECEIVER, CONTROLLER, AUDIO_DAC, LEFT_ESC, RIGHT_ESC, TURRET_AND_GUN)
+            .map { WiringLink(it, COMMON_MINUS, LinkKind.MINUS) }
     }
 }
 
-enum class LinkKind { POWER, SIGNAL, MOTOR_PHASE }
+enum class LinkKind { POWER, SIGNAL, MINUS, MOTOR_PHASE }
 
 data class WiringLink(val from: WiringPart, val to: WiringPart, val kind: LinkKind = LinkKind.POWER) {
-    /** A motorfázisokat semmi nem méri, ezért soha nem látszanak élőnek. */
+    /** Csak a táp lehet élő: a motorfázist, a jelet és a mínuszt semmi nem méri. */
     fun isLive(source: WiringState) = kind == LinkKind.POWER && source == WiringState.POWERED
 }
 
@@ -181,7 +214,8 @@ fun wiringStatus(part: WiringPart, telemetry: TelemetrySnapshot?, batteryVolts: 
         WiringPart.RIGHT_SHUNT -> shuntStatus(telemetry, telemetry.rightAmps)
         WiringPart.LEFT_ESC -> escStatus(telemetry, telemetry.d6Us)
         WiringPart.RIGHT_ESC -> escStatus(telemetry, telemetry.d7Us)
-        WiringPart.LOGIC_SWITCH, WiringPart.MAIN_FUSE, WiringPart.AMPLIFIER, WiringPart.CONVERTER, WiringPart.TURRET_AND_GUN,
+        WiringPart.LOGIC_SWITCH, WiringPart.MAIN_FUSE, WiringPart.AMPLIFIER_FUSE, WiringPart.AMPLIFIER, WiringPart.CONVERTER,
+        WiringPart.RECEIVER, WiringPart.AUDIO_DAC, WiringPart.TURRET_FUSE, WiringPart.TURRET_AND_GUN,
         WiringPart.LEFT_MOTOR, WiringPart.RIGHT_MOTOR, WiringPart.COMMON_MINUS -> NO_DATA
     }
 }
