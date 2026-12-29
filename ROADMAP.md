@@ -98,7 +98,7 @@ A lezárt kiadások története a [CHANGELOG.md](file:///e:/Dev/AppVass/CHANGELO
 - `[~]` **`D20` — Elfogadott látványterv (`2026-12-28`, felhasználói döntés):** robbantott, forgatható E-100 a főoldalon és ugyanaz a tank vezethető a fekvő Vezérlés képernyőn. A `D9`, `D10`, `D12` és `D15` elrendezését ez felülírja.
   - `[x]` 1. csomag: új kinézet, főoldal, Vezérlés (csak szimulátorban vezethető), Szerviz fül, 60%-os végsebesség-határ.
   - `[x]` 2. csomag: egyetlen 3S akku az appban és a firmware-ben.
-  - `[ ]` Kábelezési képernyő a robbantott ábráról nyitva, induló ellenőrzőlistával; a régi Arduinós rajz kiváltása (külön jóváhagyással).
+  - `[x]` 3. csomag: élő bekötési rajz a robbantott ábráról nyitva, első bekapcsolási listával; a régi Arduinós segédlet törölve (a `D13`-at felülírja).
   - `[ ]` Hang, Beállítások és Telepítés képernyő az elfogadott terv szerint.
   - `[ ]` Éles vezetés telefonról (külön jóváhagyással).
 

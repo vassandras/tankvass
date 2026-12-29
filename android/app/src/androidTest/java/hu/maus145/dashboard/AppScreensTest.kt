@@ -2,6 +2,10 @@ package hu.maus145.dashboard
 
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnySibling
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isOn
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -64,6 +68,31 @@ class AppScreensTest {
         rule.onNodeWithText("kikapcsolva").assertIsDisplayed()
         waitForTankModel()
         screenshot("12-fooldal-fokapcsolo-ki")
+    }
+
+    @Test
+    fun wiringDiagramOpensFromTheTankAndNeverShowsUnmeasuredPartsAsWorking() {
+        rule.onNodeWithText("Bekötési rajz").performClick()
+        rule.onNodeWithText("Terv, hardveren még nincs kimérve.", substring = true).assertIsDisplayed()
+        screenshot("13-bekotes")
+
+        rule.onNode(hasText("Bal ESC") and hasClickAction()).performScrollTo().performClick()
+        rule.onNodeWithText("GPIO25, 74HCT125-ön át; jel és mínusz").performScrollTo().assertIsDisplayed()
+        screenshot("14-bekotes-bal-esc")
+
+        rule.onNode(hasText("Bal motor") and hasClickAction()).performScrollTo().performClick()
+        rule.onNodeWithText("Hurricane XL 7T").performScrollTo().assertIsDisplayed()
+        rule.onNode(hasText("nincs adat") and !hasClickAction() and hasAnySibling(hasText("Állapot"))).assertExists()
+
+        rule.onNodeWithText("Első bekapcsolás").performScrollTo()
+        rule.onNodeWithText("A 40 A-es biztosíték a helyén van.").performScrollTo().performClick()
+        rule.waitUntil(10_000) { rule.onAllNodes(hasText("A 40 A-es biztosíték a helyén van.") and isOn()).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithText("ESP32 lábak").performScrollTo()
+        screenshot("15-elso-bekapcsolas")
+        rule.onNodeWithText("A 40 A-es biztosíték a helyén van.").performScrollTo().performClick()
+
+        rule.onNodeWithContentDescription("Vissza").performScrollTo().performClick()
+        rule.onNodeWithText("Összerakás").assertIsDisplayed()
     }
 
     /** A modell az első kirajzolt képkocka után jelentkezik késznek; az emulátor szoftveresen rajzol, ezért hosszú a határidő. */

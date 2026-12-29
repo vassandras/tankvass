@@ -49,8 +49,7 @@ import hu.maus145.dashboard.ui.theme.TabularTelemetryStyle
 @Composable
 fun ServicePanel(
     uiState: TankUiState,
-    actions: ServiceActions,
-    onOpenWiringGuide: () -> Unit
+    actions: ServiceActions
 ) {
     val mausColors = LocalMausColors.current
     val isLive = uiState.transportMode == TransportMode.HC05_LIVE
@@ -86,7 +85,6 @@ fun ServicePanel(
             )
             ButtonRow {
                 ServiceButton("VMIN nullázása", actions.onResetVmin)
-                ServiceButton("Kapcsolási rajz", onOpenWiringGuide)
             }
         }
 

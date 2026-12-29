@@ -23,8 +23,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,7 +39,6 @@ import hu.maus145.dashboard.domain.BatteryChemistry
 import hu.maus145.dashboard.protocol.TuningFrame
 import hu.maus145.dashboard.ui.components.BluetoothDeviceDialog
 import hu.maus145.dashboard.ui.components.TopStatusBar
-import hu.maus145.dashboard.ui.components.WiringGuideSheet
 import hu.maus145.dashboard.ui.screens.DriveScreen
 import hu.maus145.dashboard.ui.screens.HomeScreen
 import hu.maus145.dashboard.ui.screens.ProgrammingScreen
@@ -45,6 +46,7 @@ import hu.maus145.dashboard.ui.screens.ServiceActions
 import hu.maus145.dashboard.ui.screens.ServicePanel
 import hu.maus145.dashboard.ui.screens.SettingsScreen
 import hu.maus145.dashboard.ui.screens.SoundTestScreen
+import hu.maus145.dashboard.ui.screens.WiringScreen
 import hu.maus145.dashboard.ui.theme.MausTheme
 
 @Composable
@@ -83,15 +85,12 @@ fun MausAppShell(
     onRefreshUsbDevices: () -> Unit,
     onFlashFirmware: (Int, String, Int) -> Unit
 ) {
-    var showWiringSheet by remember { mutableStateOf(false) }
+    var isWiringOpen by rememberSaveable { mutableStateOf(false) }
     var showBluetoothDialog by remember { mutableStateOf(false) }
 
-    if (showWiringSheet) {
-        WiringGuideSheet(
-            checkedIds = uiState.settings.wiringChecklistDone,
-            onToggleCheck = onToggleWiringItem,
-            onDismiss = { showWiringSheet = false }
-        )
+    val openDestination: (MausDestination) -> Unit = {
+        isWiringOpen = false
+        onSelectDestination(it)
     }
 
     if (showBluetoothDialog) {
@@ -157,7 +156,7 @@ fun MausAppShell(
                         MausDestination.entries.forEach { dest ->
                             NavigationBarItem(
                                 selected = uiState.selectedDestination == dest,
-                                onClick = { onSelectDestination(dest) },
+                                onClick = { openDestination(dest) },
                                 icon = { Icon(dest.icon, contentDescription = dest.title) },
                                 label = {
                                     Text(
@@ -203,7 +202,7 @@ fun MausAppShell(
                             MausDestination.entries.forEach { dest ->
                                 val selected = uiState.selectedDestination == dest
                                 Surface(
-                                    onClick = { onSelectDestination(dest) },
+                                    onClick = { openDestination(dest) },
                                     shape = RoundedCornerShape(12.dp),
                                     color = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
                                     modifier = Modifier
@@ -239,15 +238,25 @@ fun MausAppShell(
                 val scrollMod = Modifier
                     .weight(1f)
                     .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(key(uiState.selectedDestination, isWiringOpen) { rememberScrollState() })
                 val contentMod = scrollMod.padding(16.dp)
 
                 when (uiState.selectedDestination) {
-                    MausDestination.OVERVIEW -> HomeScreen(
-                        uiState = uiState,
-                        onStartDriving = { onSelectDestination(MausDestination.DRIVE) },
-                        modifier = scrollMod
-                    )
+                    MausDestination.OVERVIEW -> if (isWiringOpen) {
+                        WiringScreen(
+                            uiState = uiState,
+                            onToggleStep = onToggleWiringItem,
+                            onClose = { isWiringOpen = false },
+                            modifier = contentMod
+                        )
+                    } else {
+                        HomeScreen(
+                            uiState = uiState,
+                            onStartDriving = { openDestination(MausDestination.DRIVE) },
+                            onOpenWiring = { isWiringOpen = true },
+                            modifier = scrollMod
+                        )
+                    }
                     MausDestination.SETTINGS -> SettingsScreen(
                         uiState = uiState,
                         onUpdateTuning = onUpdateTuning,
@@ -275,9 +284,7 @@ fun MausAppShell(
                         onSendProgPulseD12 = onSendProgPulseD12,
                         onRefreshUsbDevices = onRefreshUsbDevices,
                         onFlashFirmware = onFlashFirmware,
-                        servicePanel = {
-                            ServicePanel(uiState, service, onOpenWiringGuide = { showWiringSheet = true })
-                        },
+                        servicePanel = { ServicePanel(uiState, service) },
                         modifier = contentMod
                     )
                 }

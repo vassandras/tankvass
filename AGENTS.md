@@ -58,7 +58,7 @@ Ez a szabálykönyv automatikusan érvényes a **Panzer VIII Maus „145”** mo
   * Célplatform: **`minSdk 26` (Android 8.0+)** / **`targetSdk 35`**.
   * Kompakt képernyőn (telefon) alsó **`NavigationBar`** + függőlegesen görgethető kártyák; közepes/bővített képernyőn (tablet) bal oldali **`NavigationRail`** + többoszlopos kártyarács, álló és fekvő tájolás támogatásával.
 * **R13 — Kéretlen UI tilalma:**
-  * Az 5 kanonikus menüpont (`Áttekintés`, `Beállítások`, `Vezérlés`, `Hang`, `Telepítés`), a tartós felső állapotsáv (a teljes képernyős Vezérlésen a saját kijelzősáv), valamint a jóváhagyott kiegészítő nézetek (az Áttekintés **robbantott E-100-a**, a Telepítés **Szerviz** füle a **Kapcsolási segédlettel** és a **Beállítási segédlet**) struktúrája rögzített. Új képernyő, gomb vagy szekció csak előzetes felhasználói egyeztetéssel adható hozzá.
+  * Az 5 kanonikus menüpont (`Áttekintés`, `Beállítások`, `Vezérlés`, `Hang`, `Telepítés`), a tartós felső állapotsáv (a teljes képernyős Vezérlésen a saját kijelzősáv), valamint a jóváhagyott kiegészítő nézetek (az Áttekintés **robbantott E-100-a** és az onnan nyíló **Bekötési rajz**, a Telepítés **Szerviz** füle és a **Beállítási segédlet**) struktúrája rögzített. Új képernyő, gomb vagy szekció csak előzetes felhasználói egyeztetéssel adható hozzá.
 
 ---
 

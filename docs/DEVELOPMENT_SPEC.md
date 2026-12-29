@@ -18,7 +18,7 @@ Alapja a `v6.docx` kanonikus műszaki SSOT, a `v2.html` UX-referencia, a [ROADMA
 | `domain/` | `TankController`, `SafetyGuard`, `BatteryEstimator`, `SmartRoutines` | `VÉSZSTOP`, `D9` clamp, `SLEW_RATE` és mixer számítás, akku `%`, `Torony Home` / `Auto menet` / `Auto lövés` / `Pre-Flight` |
 | `data/` | `SettingsRepository` (`DataStore`) | Gyári + `1` Egyéni profil, `V_CAL`, akkukémia, `D9` Home mód, pipálható kapcsolási ellenőrzőlista |
 | `ui/theme/` | `MausTheme`, `MausColors`, `MausTypography` | Aurora Dark (`#121314`) / Light (`#F4F5F7`) tokenek, Deep Petrol (`#03494E`), Steel Cyan (`#5E8D9C`), `tabular-nums` |
-| `ui/components/` | `TopStatusBar`, `TankScene`, `PwmOscilloscopeCanvas`, `CockpitGauges`, `WiringGuideSheet` | Tartós felső állapotsáv, térbeli E-100 (WebView, csak megjelenít), 50 Hz PWM szkóp, Kapcsolási segédlet |
+| `ui/components/` | `TopStatusBar`, `TankScene`, `PwmOscilloscopeCanvas`, `CockpitGauges` | Tartós felső állapotsáv, térbeli E-100 (WebView, csak megjelenít), 50 Hz PWM szkóp |
 | `ui/screens/` | `HomeScreen`, `SettingsScreen`, `DriveScreen`, `SoundTestScreen`, `ProgrammingScreen` (`ServicePanel`, `ServoTester`) | Az 5 kanonikus nézet, a Telepítésen belül a Szerviz füllel |
 | `android/tankview/` | `tank.js` (three.js) | A térbeli modell forrása; `npm ci && npm run build` az `assets/tank/tankview.js` fájlba építi |
 
@@ -85,7 +85,7 @@ Minden App → Arduino csomag **`START_BYTE = 255`** bájttal kezdődik és **`E
 - **`BatteryConfig`:** `chemistry` (`LIPO_3S` [alapérték, 9,6–12,6 V, riasztás `< 10,5 V` / `< 9,5 V`], `LIPO_2S` [6,4–8,4 V, riasztás `< 7,0 V` / `< 6,4 V`], `PB_12V` [10,5–12,8 V], `NIMH_10S` [10,0–14,0 V]), `vCalFactor` (`0.85..1.15`, multiméteres `A0` korrekció).
 - **`TurretHomeConfig`:** `mode` (`SERVO_1500 | TIMED_SPINDLE`), `estimatedDeg`, `spindleRateDegPerSec`.
 - **`ConnectionHealth`:** `mode` (`SIMULATOR | HC05_LIVE`), `status`, `lastPacketAgeMs` (`> 500 ms` sárga figyelmeztetés, `> 1500 ms` piros kapcsolatvesztés + Fail-Safe).
-- **`Ek2State`, `BenediniState`, `SmartRoutineState`, `WiringChecklistState` (`DataStore`)** és **`EventLogEntry`** (RAM max. `200` sor + Android CSV export `D9`).
+- **`Ek2State`, `BenediniState`, `SmartRoutineState` (`DataStore`)** és **`EventLogEntry`** (RAM max. `200` sor + Android CSV export `D9`).
 
 ---
 
@@ -100,7 +100,7 @@ Minden App → Arduino csomag **`START_BYTE = 255`** bájttal kezdődik és **`E
   2. `Beállítások`: Profilok (`Beltéri 35%`, `Kültéri 60%`, `Egyéni`), keverés, 3000 KV védelem (`MAX_SPD`, `SLEW_RATE`), `Aux CH3/CH4`, `V_CAL` + akkukémia, `D9 Torony Home` mód.
   3. `Vezérlés`: fekvő, teljes képernyős nézet két botkormánnyal. Adatút: botkormány → `PhoneSticks` → `MausProtocol` (`203`) → szimulátor → telemetria → kijelzés. Éles módban a botkormányok tiltva vannak, a Futaba vezet.
   4. `Hang`: `Pos 1–5`, `Pos 11 Vol+`, `Pos 12 Vol−` (haptikus + vizuális/UART visszajelzés), Hold biztonság, `1–12` Encoder monitor, UART csomag-előnézet.
-  5. `Telepítés`: `#1–#3` Paraméter-asszisztens LED-villanás szimulátorral, 4 lépéses Betanító varázsló (`Pos 1–5` + `6–10` skip + `Readjustment`), **Beállítási segédlet** (Futaba `FASST 7CH`, TBS5 `Prog` LED-kódok, **MODELCRAFT ESC gázút-kalibráció `1500/2000/1000 µs`**, 3000 KV / `D9` protokoll). **Szerviz** fül: `EK2-0939` tesztelő (`D9` `1400–1600 µs` korláttal), próbák, hibaszimuláció, **Kapcsolási segédlet**, eseménynapló + CSV.
+  5. `Telepítés`: `#1–#3` Paraméter-asszisztens LED-villanás szimulátorral, 4 lépéses Betanító varázsló (`Pos 1–5` + `6–10` skip + `Readjustment`), **Beállítási segédlet** (Futaba `FASST 7CH`, TBS5 `Prog` LED-kódok, **MODELCRAFT ESC gázút-kalibráció `1500/2000/1000 µs`**, 3000 KV / `D9` protokoll). **Szerviz** fül: `EK2-0939` tesztelő (`D9` `1400–1600 µs` korláttal), próbák, hibaszimuláció, eseménynapló + CSV.
 
 ---
 

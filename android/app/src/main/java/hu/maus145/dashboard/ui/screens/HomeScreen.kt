@@ -85,7 +85,7 @@ private data class PartInfo(
 
 /** 1. Áttekintés: robbantott, forgatható E-100 élő adatokkal. */
 @Composable
-fun HomeScreen(uiState: TankUiState, onStartDriving: () -> Unit, modifier: Modifier = Modifier) {
+fun HomeScreen(uiState: TankUiState, onStartDriving: () -> Unit, onOpenWiring: () -> Unit, modifier: Modifier = Modifier) {
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
     val selected = TankPart.entries.firstOrNull { it.id == selectedId }
 
@@ -105,12 +105,12 @@ fun HomeScreen(uiState: TankUiState, onStartDriving: () -> Unit, modifier: Modif
     BoxWithConstraints(modifier) {
         if (maxWidth >= 700.dp) {
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                ExplodedStage(uiState, selected, { selectedId = it?.id }, Modifier.weight(1.2f))
+                ExplodedStage(uiState, selected, { selectedId = it?.id }, onOpenWiring, Modifier.weight(1.2f))
                 Column(Modifier.weight(1f).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) { card() }
             }
         } else {
             Column {
-                ExplodedStage(uiState, selected, { selectedId = it?.id }, Modifier.fillMaxWidth())
+                ExplodedStage(uiState, selected, { selectedId = it?.id }, onOpenWiring, Modifier.fillMaxWidth())
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) { card() }
             }
         }
@@ -122,6 +122,7 @@ private fun ExplodedStage(
     uiState: TankUiState,
     selected: TankPart?,
     onSelect: (TankPart?) -> Unit,
+    onOpenWiring: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val mausColors = LocalMausColors.current
@@ -173,13 +174,14 @@ private fun ExplodedStage(
             )
         }
 
-        Button(
-            onClick = { exploded = !exploded },
-            shape = RoundedCornerShape(8.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = mausColors.petrol, contentColor = Color.White),
-            contentPadding = PaddingValues(horizontal = 14.dp),
-            modifier = Modifier.align(Alignment.TopEnd).offset(x = -PILL_MARGIN, y = 14.dp).height(48.dp)
-        ) { Text(if (exploded) "Összerakás" else "Szétszedés") }
+        Column(
+            modifier = Modifier.align(Alignment.TopEnd).offset(x = -PILL_MARGIN, y = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalAlignment = Alignment.End
+        ) {
+            StageButton(if (exploded) "Összerakás" else "Szétszedés") { exploded = !exploded }
+            StageButton("Bekötési rajz", onOpenWiring)
+        }
 
         if (scene.failure == null) {
             Text(
@@ -191,6 +193,17 @@ private fun ExplodedStage(
             )
         }
     }
+}
+
+@Composable
+private fun StageButton(label: String, onClick: () -> Unit) {
+    Button(
+        onClick = onClick,
+        shape = RoundedCornerShape(8.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = LocalMausColors.current.petrol, contentColor = Color.White),
+        contentPadding = PaddingValues(horizontal = 14.dp),
+        modifier = Modifier.height(48.dp)
+    ) { Text(label) }
 }
 
 @Composable

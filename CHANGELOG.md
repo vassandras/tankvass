@@ -24,7 +24,8 @@ A nyitott feladatok, hardveres kérdések és architektúra-döntések a [ROADMA
 - **Vezérlés:** fekvő, teljes képernyős nézet két botkormánnyal. Szimulátorban vezethető a 203-as kereten át, éles módban a Futaba vezet.
 - **Szimulátor:** a firmware 60%-os plafonját és a tolatás előtti 2 s szünetet is követi, és áram-, hő- és toronyszögadatot ad.
 - **Végsebesség legfeljebb 60%** (volt 100%): a firmware sem enged többet, a mentett nagyobb értékek is 60%-ra csökkennek.
-- **Telepítés, Szerviz fül:** ide került a szervoteszter, a próbák, a hibaszimuláció, a kapcsolási rajz és az eseménynapló.
+- **Bekötési rajz:** az Áttekintés robbantott ábrájáról nyílik. Az akkutól a motorokig mutatja az elemeket, a vezetékeket, a biztosítékokat, az ESP32 lábait és az élő állapotot; amit nem mér szenzor, az „nincs adat”. Alatta az első bekapcsolás listája, három mért lépéssel. A régi Arduinós kapcsolási segédlet törölve. A rajz hardveren még nincs kimérve.
+- **Telepítés, Szerviz fül:** ide került a szervoteszter, a próbák, a hibaszimuláció és az eseménynapló.
 - **Eltávolítva:** a régi Áttekintés és Irányítás teszt képernyő, a felülnézeti tankrajz és a három `e100_*.jpg`.
 - **CI:** képernyőteszt emulált telefonon, valódi képernyőképekkel.
 - **VÉSZSTOP visszaigazolás (app):** az app a parancsot a telemetria `E:1` mezőjéig ismétli, a fejléc jelzi, ha nincs visszaigazolás, és a vezérlő saját Fail-Safe állapota is megjelenik.
