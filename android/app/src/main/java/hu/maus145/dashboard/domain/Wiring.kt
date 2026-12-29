@@ -208,7 +208,7 @@ fun wiringStatus(part: WiringPart, telemetry: TelemetrySnapshot?, batteryVolts: 
             batteryAlarm == VminAlarmLevel.OK -> WiringStatus(WiringState.POWERED, hungarian("%.1f V", batteryVolts))
             else -> WiringStatus(WiringState.ALARM, hungarian("%.1f V", batteryVolts))
         }
-        WiringPart.CONTROLLER -> WiringStatus(WiringState.POWERED, "kapcsolat él")
+        WiringPart.CONTROLLER -> WiringStatus(WiringState.POWERED, "él")
         WiringPart.MAIN_SWITCH -> driveStatus(telemetry, "be")
         WiringPart.LEFT_SHUNT -> shuntStatus(telemetry, telemetry.leftAmps)
         WiringPart.RIGHT_SHUNT -> shuntStatus(telemetry, telemetry.rightAmps)

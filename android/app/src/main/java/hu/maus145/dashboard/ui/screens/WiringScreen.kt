@@ -172,7 +172,7 @@ private fun DrawScope.linkPath(link: WiringLink, columnWidth: Dp): Path {
         path.lineTo(x, if (to.top > from.top) to.top else to.bottom)
     } else if (link.kind == LinkKind.SIGNAL && link.from.row == link.to.row && to.right < from.left) {
         // Bal szomszéd: a jel feljebb megy át, mint a táp, hogy mindkettő látszódjon
-        val y = from.top + from.height * 0.3f
+        val y = from.top + from.height * 0.45f
         path.moveTo(from.left, y)
         path.lineTo(to.right, y)
     } else if (link.kind == LinkKind.SIGNAL) {
@@ -185,12 +185,15 @@ private fun DrawScope.linkPath(link: WiringLink, columnWidth: Dp): Path {
         path.lineTo(endX, gapY)
         path.lineTo(endX, if (link.to.row > link.from.row) to.top else to.bottom)
     } else {
+        // A lejövő vezeték a célelem tetejénél ér be, hogy ne érjen össze az alatta induló, másik feszültségű táppal
         val gutterX = from.left - 4.dp.toPx()
         val endX = if (to.right < from.left) to.right else to.left
-        path.moveTo(from.left, from.top + from.height * 0.7f)
-        path.lineTo(gutterX, from.top + from.height * 0.7f)
-        path.lineTo(gutterX, to.top + to.height * 0.7f)
-        path.lineTo(endX, to.top + to.height * 0.7f)
+        val startY = from.top + from.height * 0.7f
+        val endY = if (link.from.row == link.to.row) startY else to.top + to.height * 0.15f
+        path.moveTo(from.left, startY)
+        path.lineTo(gutterX, startY)
+        path.lineTo(gutterX, endY)
+        path.lineTo(endX, endY)
     }
     return path
 }
