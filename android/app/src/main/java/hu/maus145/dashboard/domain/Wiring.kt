@@ -76,6 +76,7 @@ enum class WiringPart(
         "PCM5102 DAC", 4, 0..0,
         listOf(
             "Jel" to "BCK GPIO18, LRCK GPIO19, DIN GPIO17",
+            "SCK-láb" to "a mínuszra kötve, mert az ESP32 nem ad külön órajelet",
             "Táp" to "3,3 V az ESP32 lapról; javaslat, a megvett modul leírásával egyeztesd",
             "Fontos" to "a firmware még nem ad ki hangot"
         )
