@@ -2,6 +2,7 @@ package hu.maus145.dashboard
 
 import android.graphics.Rect
 import android.os.SystemClock
+import android.util.Log
 import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.MotionEvent.PointerCoords
@@ -9,6 +10,7 @@ import android.view.MotionEvent.PointerProperties
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -22,6 +24,7 @@ import org.junit.runner.RunWith
  * hanem a kijelzőn olvasható szövegeket és valódi érintéseket.
  */
 @RunWith(AndroidJUnit4::class)
+@SdkSuppress(minSdkVersion = 34) // UiAutomation.clearCache
 class DriveTest {
 
     @get:Rule
@@ -34,7 +37,9 @@ class DriveTest {
     fun joystickDrivesTheSimulatedTankAndStopsIt() {
         tap("Vezetés indítása")
         waitFor("Bal 0%")
-        waitUntil("betöltött 3D modell", 120_000) { find("A térbeli modell betöltése…") == null && find("Bal 0%") != null }
+        waitUntil("fekvő nézet betöltött 3D modellel", 120_000) {
+            isLandscape() && find("A térbeli modell betöltése…") == null && find("Bal 0%") != null
+        }
         assertNull(find("A térbeli kép ezen a telefonon nem indult el", exact = false))
         val stick = waitFor("Menet, bal botkormány")
         val estop = waitFor("VÉSZSTOP")
@@ -107,7 +112,10 @@ class DriveTest {
     private fun waitUntil(what: String, timeoutMs: Long, condition: () -> Boolean) {
         val deadline = SystemClock.uptimeMillis() + timeoutMs
         while (!condition()) {
-            if (SystemClock.uptimeMillis() > deadline) throw AssertionError("$timeoutMs ms alatt sem látszik: $what")
+            if (SystemClock.uptimeMillis() > deadline) {
+                saveScreenshot("hiba-vezerles")
+                throw AssertionError("$timeoutMs ms alatt sem látszik: $what. A képernyőn: ${visibleTexts()}")
+            }
             Thread.sleep(100)
         }
     }
@@ -115,12 +123,30 @@ class DriveTest {
     /** A kijelzőn látható szöveg vagy leírás helye; a képernyőolvasó is ezt látja. */
     private fun find(label: String, exact: Boolean = true): Rect? {
         fun matches(value: CharSequence?) = if (exact) value?.toString() == label else value?.contains(label) == true
-        fun search(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
-            if (matches(node.text) || matches(node.contentDescription)) return node
-            for (index in 0 until node.childCount) node.getChild(index)?.let(::search)?.let { return it }
-            return null
+        return freshNodes().firstOrNull { matches(it.text) || matches(it.contentDescription) }?.let(::boundsOf)
+    }
+
+    private fun isLandscape() = automation.rootInActiveWindow?.let(::boundsOf)?.let { it.width() > it.height() } == true
+
+    private fun visibleTexts() = freshNodes().mapNotNull { it.text ?: it.contentDescription }.toList()
+
+    private fun boundsOf(node: AccessibilityNodeInfo) = Rect().also(node::getBoundsInScreen)
+
+    /** A lekérdezés gyorsítótára régi szöveget adhat vissza, ezért minden olvasás előtt üríteni kell. */
+    private fun freshNodes(): Sequence<AccessibilityNodeInfo> {
+        val cached = nodes().mapNotNull { it.text }.toList()
+        automation.clearCache()
+        val fresh = nodes().mapNotNull { it.text }.toList()
+        if (cached != fresh) Log.i("TestRunner", "DIAG elavult: ${cached - fresh.toSet()} friss: ${fresh - cached.toSet()}")
+        return nodes()
+    }
+
+    private fun nodes(): Sequence<AccessibilityNodeInfo> {
+        fun walk(node: AccessibilityNodeInfo): Sequence<AccessibilityNodeInfo> = sequence {
+            yield(node)
+            for (index in 0 until node.childCount) node.getChild(index)?.let { yieldAll(walk(it)) }
         }
-        return automation.rootInActiveWindow?.let(::search)?.let { node -> Rect().also(node::getBoundsInScreen) }
+        return automation.rootInActiveWindow?.let(::walk).orEmpty()
     }
 
     private companion object {
