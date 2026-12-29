@@ -77,11 +77,11 @@ class AppScreensTest {
         screenshot("13-bekotes")
 
         rule.onNode(hasText("Bal ESC") and hasClickAction()).performScrollTo().performClick()
-        rule.onNodeWithText("GPIO25, 74HCT125-ön át; jel és mínusz").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("GPIO25, 74HCT125-ön át; jel és mínusz").assertIsDisplayed()
         screenshot("14-bekotes-bal-esc")
 
         rule.onNode(hasText("Bal motor") and hasClickAction()).performScrollTo().performClick()
-        rule.onNodeWithText("Hurricane XL 7T").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Hurricane XL 7T").assertIsDisplayed()
         rule.onNode(hasText("nincs adat") and !hasClickAction() and hasAnySibling(hasText("Állapot"))).assertExists()
 
         rule.onNodeWithText("Első bekapcsolás").performScrollTo()

@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -27,8 +29,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -49,6 +53,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import hu.maus145.dashboard.domain.BOARD_PINS
+import hu.maus145.dashboard.domain.LinkKind
 import hu.maus145.dashboard.domain.PowerUpStep
 import hu.maus145.dashboard.domain.WiringLink
 import hu.maus145.dashboard.domain.WiringPart
@@ -74,6 +79,8 @@ private const val COLUMNS = 4
 fun WiringScreen(uiState: TankUiState, onToggleStep: (String) -> Unit, onClose: () -> Unit, modifier: Modifier = Modifier) {
     BackHandler(onBack = onClose)
     var selected by rememberSaveable { mutableStateOf<WiringPart?>(null) }
+    val detailsRequester = remember { BringIntoViewRequester() }
+    LaunchedEffect(selected) { if (selected != null) detailsRequester.bringIntoView() }
     val isSimulator = uiState.transportMode == TransportMode.SIMULATOR
     val telemetry = uiState.telemetry.takeIf { isSimulator || uiState.health.status == ConnectionStatus.CONNECTED }
     val statuses = WiringPart.entries.associateWith { wiringStatus(it, telemetry, uiState.calibratedVbat, uiState.vminAlarm) }
@@ -93,7 +100,7 @@ fun WiringScreen(uiState: TankUiState, onToggleStep: (String) -> Unit, onClose: 
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        selected?.let { PartDetails(it, statuses.getValue(it)) }
+        selected?.let { PartDetails(it, statuses.getValue(it), Modifier.bringIntoViewRequester(detailsRequester)) }
         PowerUpList(uiState.settings.wiringChecklistDone, telemetry, onToggleStep)
         PinTable()
     }
@@ -125,9 +132,9 @@ private fun WiringDiagram(statuses: Map<WiringPart, WiringStatus>, selected: Wir
         val columnWidth = (maxWidth - COLUMN_GAP * (COLUMNS - 1)) / COLUMNS
         Canvas(Modifier.matchParentSize()) {
             // A nem élő vonal alul, hogy az élő mindig látszódjon
-            for (link in WiringPart.LINKS.sortedBy { statuses.getValue(it.from).state == WiringState.POWERED }) {
-                val isLive = !link.isSignal && statuses.getValue(link.from).state == WiringState.POWERED
-                drawLink(link, columnWidth, if (link.isSignal) signalColor else if (isLive) liveColor else idleColor, if (isLive) 3.dp else 1.5.dp)
+            for (link in WiringPart.LINKS.sortedBy { it.isLive(statuses.getValue(it.from).state) }) {
+                val isLive = link.isLive(statuses.getValue(link.from).state)
+                drawLink(link, columnWidth, if (link.kind == LinkKind.SIGNAL) signalColor else if (isLive) liveColor else idleColor, if (isLive) 3.dp else 1.5.dp)
             }
         }
         for (part in WiringPart.entries) {
@@ -162,7 +169,7 @@ private fun DrawScope.drawLink(link: WiringLink, columnWidth: Dp, color: Color, 
         val x = (overlapLeft + overlapRight) / 2
         path.moveTo(x, if (to.top > from.top) from.bottom else from.top)
         path.lineTo(x, if (to.top > from.top) to.top else to.bottom)
-    } else if (link.isSignal) {
+    } else if (link.kind == LinkKind.SIGNAL) {
         val gapY = from.bottom + ROW_GAP.toPx() / 2
         val entry = Offset(to.left + to.width / 4, to.top)
         path.moveTo(from.right - from.width / 4, from.bottom)
@@ -176,7 +183,7 @@ private fun DrawScope.drawLink(link: WiringLink, columnWidth: Dp, color: Color, 
         path.lineTo(gutterX, to.center.y)
         path.lineTo(to.right, to.center.y)
     }
-    val dash = if (link.isSignal) PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx())) else null
+    val dash = if (link.kind == LinkKind.SIGNAL) PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx())) else null
     drawPath(path, color, style = Stroke(width.toPx(), pathEffect = dash))
 }
 
@@ -227,9 +234,9 @@ private fun stateColor(state: WiringState): Color = when (state) {
 }
 
 @Composable
-private fun WiringCard(title: String, content: @Composable () -> Unit) {
+private fun WiringCard(title: String, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, LocalMausColors.current.outlineHairline)
@@ -242,7 +249,7 @@ private fun WiringCard(title: String, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun PartDetails(part: WiringPart, status: WiringStatus) = WiringCard(part.label) {
+private fun PartDetails(part: WiringPart, status: WiringStatus, modifier: Modifier) = WiringCard(part.label, modifier) {
     DetailRow("Állapot", listOfNotNull(status.state.label, status.reading).joinToString(", "))
     part.details.forEach { (name, value) -> DetailRow(name, value) }
 }

@@ -2,7 +2,6 @@ package hu.maus145.dashboard
 
 import android.graphics.Rect
 import android.os.SystemClock
-import android.util.Log
 import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.MotionEvent.PointerCoords
@@ -134,14 +133,7 @@ class DriveTest {
 
     /** A lekérdezés gyorsítótára régi szöveget adhat vissza, ezért minden olvasás előtt üríteni kell. */
     private fun freshNodes(): Sequence<AccessibilityNodeInfo> {
-        val cached = nodes().mapNotNull { it.text }.toList()
         automation.clearCache()
-        val fresh = nodes().mapNotNull { it.text }.toList()
-        if (cached != fresh) Log.i("TestRunner", "DIAG elavult: ${cached - fresh.toSet()} friss: ${fresh - cached.toSet()}")
-        return nodes()
-    }
-
-    private fun nodes(): Sequence<AccessibilityNodeInfo> {
         fun walk(node: AccessibilityNodeInfo): Sequence<AccessibilityNodeInfo> = sequence {
             yield(node)
             for (index in 0 until node.childCount) node.getChild(index)?.let { yieldAll(walk(it)) }

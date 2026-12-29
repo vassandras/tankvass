@@ -37,7 +37,7 @@ enum class WiringPart(
         )
     ),
     AMPLIFIER(
-        "Hang-végfok", 2, 0..0,
+        "Hang végfok", 2, 0..0,
         listOf("Vezeték" to "20 AWG, forrasztott", "Védelem" to "saját 2 A-es biztosíték", "Hangjel" to "PCM5102 modulról")
     ),
     CONVERTER(
@@ -99,17 +99,22 @@ enum class WiringPart(
             WiringLink(MAIN_SWITCH, TURRET_AND_GUN),
             WiringLink(LEFT_SHUNT, LEFT_ESC),
             WiringLink(RIGHT_SHUNT, RIGHT_ESC),
-            WiringLink(LEFT_ESC, LEFT_MOTOR),
-            WiringLink(RIGHT_ESC, RIGHT_MOTOR),
-            WiringLink(CONTROLLER, AMPLIFIER, isSignal = true),
-            WiringLink(CONTROLLER, LEFT_ESC, isSignal = true),
-            WiringLink(CONTROLLER, RIGHT_ESC, isSignal = true),
-            WiringLink(CONTROLLER, TURRET_AND_GUN, isSignal = true)
+            WiringLink(LEFT_ESC, LEFT_MOTOR, LinkKind.MOTOR_PHASE),
+            WiringLink(RIGHT_ESC, RIGHT_MOTOR, LinkKind.MOTOR_PHASE),
+            WiringLink(CONTROLLER, AMPLIFIER, LinkKind.SIGNAL),
+            WiringLink(CONTROLLER, LEFT_ESC, LinkKind.SIGNAL),
+            WiringLink(CONTROLLER, RIGHT_ESC, LinkKind.SIGNAL),
+            WiringLink(CONTROLLER, TURRET_AND_GUN, LinkKind.SIGNAL)
         )
     }
 }
 
-data class WiringLink(val from: WiringPart, val to: WiringPart, val isSignal: Boolean = false)
+enum class LinkKind { POWER, SIGNAL, MOTOR_PHASE }
+
+data class WiringLink(val from: WiringPart, val to: WiringPart, val kind: LinkKind = LinkKind.POWER) {
+    /** A motorfázisokat semmi nem méri, ezért soha nem látszanak élőnek. */
+    fun isLive(source: WiringState) = kind == LinkKind.POWER && source == WiringState.POWERED
+}
 
 private fun escDetails(gpio: Int) = listOf(
     "Típus" to "meglévő Modelcraft, EC3 csatlakozó",

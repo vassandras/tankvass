@@ -72,6 +72,13 @@ class WiringTest {
     }
 
     @Test
+    fun motorWiresAreNeverShownAsLive() {
+        val toMotors = WiringPart.LINKS.filter { it.to == WiringPart.LEFT_MOTOR || it.to == WiringPart.RIGHT_MOTOR }
+        assertEquals(2, toMotors.size)
+        assertTrue(toMotors.none { it.isLive(WiringState.POWERED) })
+    }
+
+    @Test
     fun mainSwitchOffCutsOnlyTheDrive() {
         val off = live.copy(driveOn = false, leftAmps = 0f, rightAmps = 0f)
         listOf(WiringPart.MAIN_SWITCH, WiringPart.LEFT_SHUNT, WiringPart.RIGHT_SHUNT, WiringPart.LEFT_ESC, WiringPart.RIGHT_ESC)
@@ -90,7 +97,7 @@ class WiringTest {
 
     @Test
     fun everyPowerPathStartsAtTheBattery() {
-        val powered = WiringPart.LINKS.filterNot { it.isSignal }.associate { it.to to it.from }
+        val powered = WiringPart.LINKS.filterNot { it.kind == LinkKind.SIGNAL }.associate { it.to to it.from }
         (WiringPart.entries - WiringPart.BATTERY - WiringPart.COMMON_MINUS).forEach { part ->
             assertTrue(part.name, generateSequence(part) { powered[it] }.contains(WiringPart.BATTERY))
         }
