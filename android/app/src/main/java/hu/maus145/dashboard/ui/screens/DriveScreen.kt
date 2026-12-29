@@ -96,7 +96,7 @@ fun DriveScreen(
     onMgHoldChanged: (Boolean) -> Unit,
     onEngineSound: () -> Unit,
     onApplyProfile: (DrivingProfileId) -> Unit,
-    onUpdateTuning: (DrivingProfileId, TuningFrame) -> Unit,
+    onUpdateTuning: (TuningFrame) -> Unit,
     onTriggerEstop: () -> Unit,
     onReleaseEstop: () -> Unit
 ) {
@@ -228,7 +228,7 @@ private fun StatusPill(uiState: TankUiState) {
                 hudReading(uiState.calibratedVbat.takeIf { it > 0f }, "%.1f V"),
                 when (uiState.vminAlarm) {
                     VminAlarmLevel.CRITICAL -> mausColors.error
-                    VminAlarmLevel.WARNING, VminAlarmLevel.WRONG_BATTERY -> mausColors.warning
+                    VminAlarmLevel.WARNING, VminAlarmLevel.TOO_HIGH -> mausColors.warning
                     VminAlarmLevel.OK, VminAlarmLevel.NO_DATA -> MaterialTheme.colorScheme.onSurface
                 }
             )
@@ -442,7 +442,7 @@ private fun Joystick(
 private fun QuickSettings(
     uiState: TankUiState,
     onApplyProfile: (DrivingProfileId) -> Unit,
-    onUpdateTuning: (DrivingProfileId, TuningFrame) -> Unit,
+    onUpdateTuning: (TuningFrame) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val mausColors = LocalMausColors.current
@@ -479,7 +479,7 @@ private fun QuickSettings(
                 value = speedPct,
                 onValueChange = { speedPct = it },
                 onValueChangeFinished = {
-                    onUpdateTuning(DrivingProfileId.CUSTOM, tuning.copy(maxSpeedPct = speedPct.roundToInt()))
+                    onUpdateTuning(tuning.copy(maxSpeedPct = speedPct.roundToInt()))
                 },
                 valueRange = ProtocolConstants.MAX_SPD_MIN.toFloat()..ProtocolConstants.MAX_SPD_MAX.toFloat()
             )

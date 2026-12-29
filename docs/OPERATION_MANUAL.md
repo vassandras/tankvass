@@ -9,7 +9,7 @@
 
 Az E-100 „145” (1:6 méretarányú, kétmotoros `2× 3656 3000 KV` BLDC + csigahajtómű) elektronikája **kétzónás tápellátással** és egy központi **Arduino Uno/Nano** híddal működik:
 
-1. **12 V Hajtási Zóna:** Főakkumulátor (`3S LiPo` / `12 V Pb` / `10S NiMH`, max. `17,5 V` — `6S LiPo` TILOS!) → `30–40 A` biztosíték → `2200 µF / 25 V` puffer → `2× MODELCRAFT` ventilátoros ESC → `2× 3656 (3000 KV)` BLDC motor.
+1. **12 V Hajtási Zóna:** Főakkumulátor (`3S LiPo`, max. `17,5 V` — `6S LiPo` TILOS!) → `30–40 A` biztosíték → `2200 µF / 25 V` puffer → `2× MODELCRAFT` ventilátoros ESC → `2× 3656 (3000 KV)` BLDC motor.
 2. **Szigorúan max. 5,0 V Logikai & Hang Zóna:** Külső `5,0 V` UBEC (`3–5 A`) táplálja a **Futaba R617FS** vevőt, az **Arduino Uno/Nano**-t (`5V` láb), a **HC-05** Bluetooth modult és a **Benedini TBS5 II** hangmodult.
    * **KÖTELEZŐ:** Mindkét MODELCRAFT ESC 3-eres szervókábeléből **húzd ki és szigeteld le a piros (`+`) BEC szálat**, különben a külső UBEC és az ESC belső BEC összeakad!
    * **Közös Csillagpontos GND:** Az alsó hajtótér (`12 V`) és a felső hangtér (`5,0 V`) negatív (`GND`) sínje egyetlen közös csillagpontban találkozik.
@@ -94,9 +94,9 @@ flowchart LR
   * *Műveleti sáv:* Élő `D6 / D7 / D9 / FS` sor, **`VMIN Reset`** (lenullázza a feszültség-mélypontot). A bekötési rajz az Áttekintés robbantott ábrájáról nyílik (**`Bekötési rajz`**).
   * *Eseménynapló (összecsukható):* Lenyitva mutatja az utolsó eseményeket; a fejlécben CSV megosztás és naplótörlés ikon található.
 * **`2. Beállítások`:**
-  * *Hajtás Profil:* `Beltéri` (`35%`), `Kültéri` (`100%`), `Egyéni` szegmentált választó + **`Mentés Egyéni profilként`** gomb (a `Szinkronban` / `Küldés…` jelző mutatja az UART küldést).
-  * *Alapvető hajtásbeállítások:* 4 sima csúszka (`Végsebesség`, `Lágyindítás`, `Kormányzás arány`, `Holtsáv` — felengedéskor mentődik és küldődik) + 2 lánctalp-irányváltó kapcsoló (`D6`, `D7`).
-  * *Haladó beállítások (összecsukható):* `CH1/CH2 Trim`, `Egykaros/Kétkaros` keverés, `CH1/CH2` csere, `CH3` (Kill/Fail-Safe), `CH4` (TBS5/D9), `Akkukémia`, `A0 V_CAL`, `Torony Home` mód és **`Aktuális torony pozíció = 0°`** gomb.
+  * *Vezetési profil:* `Beltéri` (`35%`), `Kültéri` (`60%`), `Egyéni`. A módosított csúszka magától az `Egyéni` profilba mentődik.
+  * *Csúszkák:* `Végsebesség`, `Gyorsulás`, `Kormányzás ereje`, `Egyenesfutás`. Elengedéskor mentődnek és mennek a vezérlőnek.
+  * *Haladó (zárva nyílik):* motorirány, holtsáv, gázkar középállása, egy- vagy kétkaros vezetés, csatornacsere, 3. és 4. csatorna, feszültség szorzója, torony. Ezek a holtsáv kivételével minden profilban közösek.
 * **`3. Teszt` (`Szimulátor` & `EK2-0939 Teszter` al-fülek):**
   * *Szimulátor:* E-100 felülnézeti színpad (`HDG`, `TORONY`, `L/R` HUD + jobb felső `Középre` gomb); `2D Adó Botkormány` (elengedéskor automatikusan `1500 µs`-ra tér vissza); `Torony (D9) & Fegyverzet` (`◄ Torony Bal` / `Torony Jobb ►` nyomva tartós gombok `1400–1600 µs`-ban, `Fő löveg 128mm`, `Géppuska Hold`, hangnémító ikon); `4 Okos rutin` (`Torony 0°`, `Auto Menet`, `Auto Lövés`, `Pre-Flight` — éles HC-05 módban emelt lánctalp megerősítő ablakkal!); Hiba-szimulátor (`CH3 Kill`, `VMIN <9,5V`, `5V VCC Hiba`, `Fail-Safe`).
   * *EK2-0939 Teszter:* Célkimenet (`Mind`, `D6`, `D7`, `D8`, `D9`), Mód (`KI`, `N 1500`, `M Kézi`, `TO Sweep`), kör alakú `Rotary Dial` + `-100/-10/1500/+10/+100` gombok, `D9 védelem (1400–1600 µs)` kapcsoló, `Sweep sebesség` csúszka és élő 50 Hz-es oszcilloszkóp.

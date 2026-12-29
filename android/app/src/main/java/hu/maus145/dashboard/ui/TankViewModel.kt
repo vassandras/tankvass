@@ -6,11 +6,12 @@ import androidx.lifecycle.viewModelScope
 import hu.maus145.dashboard.audio.SimulatorAudioEngine
 import hu.maus145.dashboard.data.DrivingProfileId
 import hu.maus145.dashboard.data.PersistedAppSettings
-import hu.maus145.dashboard.data.ProfilePresets
 import hu.maus145.dashboard.data.SettingsRepository
 import hu.maus145.dashboard.data.TurretHomeMode
-import hu.maus145.dashboard.domain.BatteryChemistry
+import hu.maus145.dashboard.data.withProfile
+import hu.maus145.dashboard.data.withTuning
 import hu.maus145.dashboard.domain.BatteryEstimator
+import hu.maus145.dashboard.domain.TankBattery
 import hu.maus145.dashboard.domain.EstopAction
 import hu.maus145.dashboard.domain.EstopSync
 import hu.maus145.dashboard.domain.PhoneSticks
@@ -133,7 +134,6 @@ class TankViewModel(application: Application) : AndroidViewModel(application) {
     private fun observeSettings() {
         viewModelScope.launch {
             repository.settingsFlow.collectLatest { persisted ->
-                simulatorTransport.setBattery(persisted.batteryChemistry)
                 _uiState.update { state ->
                     val calVbat = BatteryEstimator.applyCalibration(state.telemetry.vbatVolts, persisted.vCalFactor)
                     val calVmin = BatteryEstimator.applyCalibration(state.telemetry.vminVolts, persisted.vCalFactor)
@@ -141,8 +141,8 @@ class TankViewModel(application: Application) : AndroidViewModel(application) {
                         settings = persisted,
                         calibratedVbat = calVbat,
                         calibratedVmin = calVmin,
-                        batteryPercent = BatteryEstimator.estimatePercent(calVbat, persisted.batteryChemistry),
-                        vminAlarm = BatteryEstimator.evaluateVminAlarm(calVmin, persisted.batteryChemistry)
+                        batteryPercent = BatteryEstimator.estimatePercent(calVbat),
+                        vminAlarm = BatteryEstimator.evaluateVminAlarm(calVmin)
                     )
                 }
                 if (!startupAutoConnectAttempted) {
@@ -202,7 +202,7 @@ class TankViewModel(application: Application) : AndroidViewModel(application) {
                     val persisted = _uiState.value.settings
                     val calVbat = BatteryEstimator.applyCalibration(snap.vbatVolts, persisted.vCalFactor)
                     val calVmin = BatteryEstimator.applyCalibration(snap.vminVolts, persisted.vCalFactor)
-                    val alarm = BatteryEstimator.evaluateVminAlarm(calVmin, persisted.batteryChemistry)
+                    val alarm = BatteryEstimator.evaluateVminAlarm(calVmin)
                     if (snap.brownout && !_uiState.value.telemetry.brownout) {
                         addEvent("TÁPELLÁTÁS", LogLevel.CRIT, "A vezérlő feszültségesés miatt újraindult. Töltsd fel vagy ellenőrizd az akkut!")
                     }
@@ -210,11 +210,11 @@ class TankViewModel(application: Application) : AndroidViewModel(application) {
                         lastLoggedAlarm = alarm
                         when (alarm) {
                             VminAlarmLevel.CRITICAL ->
-                                addEvent("TÁPELLÁTÁS", LogLevel.CRIT, "KRITIKUS VMIN < ${persisted.batteryChemistry.critVolts} V (${String.format(Locale.US, "%.1f", calVmin)} V)!")
+                                addEvent("TÁPELLÁTÁS", LogLevel.CRIT, "KRITIKUS VMIN < ${TankBattery.CRITICAL_VOLTS} V (${String.format(Locale.US, "%.1f", calVmin)} V)!")
                             VminAlarmLevel.WARNING ->
-                                addEvent("TÁPELLÁTÁS", LogLevel.WARN, "Figyelem: VMIN < ${persisted.batteryChemistry.warnVolts} V (${String.format(Locale.US, "%.1f", calVmin)} V).")
-                            VminAlarmLevel.WRONG_BATTERY ->
-                                addEvent("TÁPELLÁTÁS", LogLevel.WARN, "Rossz akkutípus: ${persisted.batteryChemistry.displayName} van beállítva, mért VMIN ${String.format(Locale.US, "%.1f", calVmin)} V.")
+                                addEvent("TÁPELLÁTÁS", LogLevel.WARN, "Figyelem: VMIN < ${TankBattery.WARN_VOLTS} V (${String.format(Locale.US, "%.1f", calVmin)} V).")
+                            VminAlarmLevel.TOO_HIGH ->
+                                addEvent("TÁPELLÁTÁS", LogLevel.WARN, "Túl magas akkufeszültség: ${String.format(Locale.US, "%.1f", calVmin)} V. A tank 3S akkura készült.")
                             VminAlarmLevel.OK, VminAlarmLevel.NO_DATA -> Unit
                         }
                     }
@@ -223,7 +223,7 @@ class TankViewModel(application: Application) : AndroidViewModel(application) {
                             telemetry = snap,
                             calibratedVbat = calVbat,
                             calibratedVmin = calVmin,
-                            batteryPercent = BatteryEstimator.estimatePercent(calVbat, persisted.batteryChemistry),
+                            batteryPercent = BatteryEstimator.estimatePercent(calVbat),
                             vminAlarm = alarm
                         )
                     }
@@ -334,8 +334,9 @@ class TankViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun updateTuning(profileId: DrivingProfileId, tuning: TuningFrame) {
-        viewModelScope.launch { repository.saveActiveTuning(profileId, tuning) }
+    fun updateTuning(tuning: TuningFrame) {
+        val next = _uiState.value.settings.withTuning(tuning)
+        viewModelScope.launch { repository.saveDriving(next) }
         _uiState.update { it.copy(isSyncingTuning = true) }
         tuningDebounceJob?.cancel()
         tuningDebounceJob = viewModelScope.launch {
@@ -345,29 +346,16 @@ class TankViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun applyProfile(profileId: DrivingProfileId) {
-        val target = when (profileId) {
-            DrivingProfileId.INDOOR -> ProfilePresets.INDOOR
-            DrivingProfileId.OUTDOOR -> ProfilePresets.OUTDOOR
-            DrivingProfileId.CUSTOM -> _uiState.value.settings.customProfile ?: return
-        }
+        val next = _uiState.value.settings.withProfile(profileId)
         viewModelScope.launch {
-            repository.saveActiveTuning(profileId, target)
-            sendTuningImmediate(target)
+            repository.saveDriving(next)
+            sendTuningImmediate(next.activeTuning)
             addEvent("PROFIL", LogLevel.OK, "Profil betöltve: ${profileId.displayName}")
         }
     }
 
-    fun saveCustomProfile() {
-        val current = _uiState.value.settings.activeTuning
-        viewModelScope.launch {
-            repository.saveCustomProfile(current)
-            sendTuningImmediate(current)
-            addEvent("PROFIL", LogLevel.OK, "Egyéni profil mentve (${current.maxSpeedPct}% max, ${current.slewRatePct}% rámpa).")
-        }
-    }
-
-    fun updateBatteryConfig(chemistry: BatteryChemistry, vCalFactor: Float) {
-        viewModelScope.launch { repository.saveBatteryConfig(chemistry, vCalFactor) }
+    fun updateVoltageCalibration(factor: Float) {
+        viewModelScope.launch { repository.saveVoltageCalibration(factor) }
     }
 
     fun updateTurretHomeMode(mode: TurretHomeMode) {
@@ -628,7 +616,7 @@ class TankViewModel(application: Application) : AndroidViewModel(application) {
         stopAllSmartRoutines(sendNeutral = false)
         _uiState.update { it.copy(isPreFlightRunning = true, smartStatusText = "Pre-Flight: 1/5 VBAT ellenőrzés…") }
         smartRoutineJob = viewModelScope.launch {
-            val vbatOk = _uiState.value.calibratedVbat >= _uiState.value.settings.batteryChemistry.critVolts
+            val vbatOk = _uiState.value.calibratedVbat >= TankBattery.CRITICAL_VOLTS
             addEvent("PRE-FLIGHT", if (vbatOk) LogLevel.OK else LogLevel.CRIT, "1/5 VBAT = ${String.format(Locale.US, "%.1f", _uiState.value.calibratedVbat)} V")
             delay(650L)
 

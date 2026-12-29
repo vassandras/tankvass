@@ -1,6 +1,6 @@
 package hu.maus145.dashboard.transport
 
-import hu.maus145.dashboard.domain.BatteryChemistry
+import hu.maus145.dashboard.domain.TankBattery
 import hu.maus145.dashboard.domain.TankMixer
 import hu.maus145.dashboard.domain.TrackRamp
 import hu.maus145.dashboard.protocol.AuxCh3Mode
@@ -72,11 +72,7 @@ class SimulatorTankTransport(
     private var directD7Us = 1500
     private var benediniPos = 1
     private var failSafeCount = 0
-    private var battery = BatteryChemistry.LIPO_3S
-    private var vminVolts = 11.8f * voltageScale
-
-    /** A modell 3S akkura készült, más akkunál arányosan skáláz. */
-    private val voltageScale: Float get() = battery.critVolts / BatteryChemistry.LIPO_3S.critVolts
+    private var vminVolts = 11.8f
     private var ch3KillSwitch = false
     private var driveOn = true
     private var awaitingNeutral = false
@@ -103,16 +99,9 @@ class SimulatorTankTransport(
         ch2Us = newCh2Us.coerceIn(1000, 2000)
     }
 
-    fun setBattery(chemistry: BatteryChemistry) {
-        if (battery == chemistry) return
-        battery = chemistry
-        vminVolts = 11.8f * voltageScale
-        _telemetry.update { it.copy(vbatVolts = 12.4f * voltageScale, vminVolts = vminVolts) }
-    }
-
     fun triggerSimulatedVoltageSag() {
-        vminVolts = battery.critVolts - 0.3f
-        _telemetry.update { it.copy(vbatVolts = 11.1f * voltageScale, vminVolts = vminVolts) }
+        vminVolts = TankBattery.CRITICAL_VOLTS - 0.3f
+        _telemetry.update { it.copy(vbatVolts = 11.1f, vminVolts = vminVolts) }
         appendLog("SIM PWR: Terheléses feszültségesés szimulálva (VMIN = ${String.format(Locale.US, "%.1f", vminVolts)} V)")
     }
 
@@ -175,7 +164,7 @@ class SimulatorTankTransport(
         stepTurret(dtSeconds)
 
         val load = (abs(d6Us - 1500) + abs(d7Us - 1500)) / 1000f
-        val vbat = (12.4f - load * 1.4f - if (tuning.slewRatePct > 75 && load > 0.6f) 1.6f else 0f) * voltageScale
+        val vbat = 12.4f - load * 1.4f - if (tuning.slewRatePct > 75 && load > 0.6f) 1.6f else 0f
         if (vbat < vminVolts) {
             vminVolts = vbat
         }

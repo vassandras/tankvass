@@ -30,6 +30,15 @@ class TankMixerTest {
     }
 
     @Test
+    fun trimSteersWhileMovingButNeverMovesAStandingTank() {
+        val tuning = TuningFrame(maxSpeedPct = 60, mixRatioPct = 100, ch2TrimUs = 100)
+        assertEquals(EscTargetOutputs(1500, 1500), TankMixer.computeTargetEscOutputs(1510, 1490, tuning, estopActive = false))
+        // Pozitív érték: a bal lánctalp gyorsabb, a tank jobbra tart
+        val moving = TankMixer.computeTargetEscOutputs(1700, 1500, tuning, estopActive = false)
+        assertEquals(EscTargetOutputs(1680, 1560), moving)
+    }
+
+    @Test
     fun computeTargetEscOutputs_estopForcesNeutral() {
         val tuning = TuningFrame(maxSpeedPct = 100)
         val stopped = TankMixer.computeTargetEscOutputs(2000, 2000, tuning, estopActive = true)

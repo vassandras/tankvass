@@ -13,27 +13,22 @@ class BatteryEstimatorTest {
     }
 
     @Test
-    fun estimatePercent_matchesChemistries() {
-        assertEquals(100, BatteryEstimator.estimatePercent(12.6f, BatteryChemistry.LIPO_3S))
-        assertEquals(0, BatteryEstimator.estimatePercent(9.6f, BatteryChemistry.LIPO_3S))
-        assertEquals(50, BatteryEstimator.estimatePercent(11.1f, BatteryChemistry.LIPO_3S))
-        assertEquals(100, BatteryEstimator.estimatePercent(14.5f, BatteryChemistry.NIMH_10S))
+    fun estimatePercentCoversTheWholePack() {
+        assertEquals(100, BatteryEstimator.estimatePercent(12.6f))
+        assertEquals(0, BatteryEstimator.estimatePercent(9.6f))
+        assertEquals(50, BatteryEstimator.estimatePercent(11.1f))
     }
 
     @Test
     fun evaluateVminAlarm_dualThreshold() {
-        assertEquals(VminAlarmLevel.OK, BatteryEstimator.evaluateVminAlarm(10.5f, BatteryChemistry.LIPO_3S))
-        assertEquals(VminAlarmLevel.WARNING, BatteryEstimator.evaluateVminAlarm(10.4f, BatteryChemistry.LIPO_3S))
-        assertEquals(VminAlarmLevel.CRITICAL, BatteryEstimator.evaluateVminAlarm(9.4f, BatteryChemistry.LIPO_3S))
+        assertEquals(VminAlarmLevel.OK, BatteryEstimator.evaluateVminAlarm(10.5f))
+        assertEquals(VminAlarmLevel.WARNING, BatteryEstimator.evaluateVminAlarm(10.4f))
+        assertEquals(VminAlarmLevel.CRITICAL, BatteryEstimator.evaluateVminAlarm(9.4f))
     }
 
     @Test
-    fun evaluateVminAlarm_followsBatteryType() {
-        assertEquals(VminAlarmLevel.OK, BatteryEstimator.evaluateVminAlarm(7.4f, BatteryChemistry.LIPO_2S))
-        assertEquals(VminAlarmLevel.WARNING, BatteryEstimator.evaluateVminAlarm(6.9f, BatteryChemistry.LIPO_2S))
-        assertEquals(VminAlarmLevel.CRITICAL, BatteryEstimator.evaluateVminAlarm(6.3f, BatteryChemistry.LIPO_2S))
-        assertEquals(VminAlarmLevel.CRITICAL, BatteryEstimator.evaluateVminAlarm(7.4f, BatteryChemistry.LIPO_3S))
-        assertEquals(VminAlarmLevel.WRONG_BATTERY, BatteryEstimator.evaluateVminAlarm(9.6f, BatteryChemistry.LIPO_2S))
-        assertEquals(VminAlarmLevel.NO_DATA, BatteryEstimator.evaluateVminAlarm(0f, BatteryChemistry.LIPO_2S))
+    fun impossibleVoltagesAreNotShownAsGood() {
+        assertEquals(VminAlarmLevel.TOO_HIGH, BatteryEstimator.evaluateVminAlarm(14.8f))
+        assertEquals(VminAlarmLevel.NO_DATA, BatteryEstimator.evaluateVminAlarm(0f))
     }
 }

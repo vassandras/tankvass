@@ -99,7 +99,8 @@ A lezárt kiadások története a [CHANGELOG.md](file:///e:/Dev/AppVass/CHANGELO
   - `[x]` 1. csomag: új kinézet, főoldal, Vezérlés (csak szimulátorban vezethető), Szerviz fül, 60%-os végsebesség-határ.
   - `[x]` 2. csomag: egyetlen 3S akku az appban és a firmware-ben.
   - `[x]` 3. csomag: élő bekötési rajz a robbantott ábráról nyitva, első bekapcsolási listával; a régi Arduinós segédlet törölve (a `D13`-at felülírja).
-  - `[ ]` Hang, Beállítások és Telepítés képernyő az elfogadott terv szerint.
+  - `[x]` 4. csomag: Beállítások az elfogadott terv szerint, csak 3S akkuval (a `D16` akkuválasztóját felülírja).
+  - `[ ]` Hang és Telepítés képernyő az elfogadott terv szerint.
   - `[ ]` Éles vezetés telefonról (külön jóváhagyással).
 
 ---

@@ -35,6 +35,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import hu.maus145.dashboard.domain.TankBattery
 import hu.maus145.dashboard.domain.VminAlarmLevel
 import hu.maus145.dashboard.transport.ConnectionStatus
 import hu.maus145.dashboard.transport.TransportMode
@@ -144,13 +145,13 @@ fun TopStatusBar(
             }
         }
 
-        val chemistry = uiState.settings.batteryChemistry
         val (alarmText, alarmColor) = when (uiState.vminAlarm) {
             VminAlarmLevel.CRITICAL ->
-                String.format(hu, "Kritikus akkufeszültség: %.1f V (határ: %.1f V)", uiState.calibratedVmin, chemistry.critVolts) to mausColors.error
+                String.format(hu, "Kritikus akkufeszültség: %.1f V (határ: %.1f V)", uiState.calibratedVmin, TankBattery.CRITICAL_VOLTS) to mausColors.error
             VminAlarmLevel.WARNING ->
-                String.format(hu, "Merül az akku: %.1f V (határ: %.1f V)", uiState.calibratedVmin, chemistry.warnVolts) to mausColors.warning
-            VminAlarmLevel.WRONG_BATTERY -> "Rossz akkutípus: ${chemistry.displayName} van beállítva" to mausColors.warning
+                String.format(hu, "Merül az akku: %.1f V (határ: %.1f V)", uiState.calibratedVmin, TankBattery.WARN_VOLTS) to mausColors.warning
+            VminAlarmLevel.TOO_HIGH ->
+                String.format(hu, "Túl magas akkufeszültség: %.1f V. A tank 3S akkura készült.", uiState.calibratedVmin) to mausColors.warning
             VminAlarmLevel.OK, VminAlarmLevel.NO_DATA -> null to mausColors.warning
         }
         val brownoutText = if (uiState.telemetry.brownout) "A vezérlő feszültségesés miatt újraindult. Nyugtázás: Szerviz, VMIN nullázása" else null

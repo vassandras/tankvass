@@ -1,9 +1,12 @@
 package hu.maus145.dashboard
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnySibling
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isOn
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -12,6 +15,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -51,7 +55,7 @@ class AppScreensTest {
     @Test
     fun otherScreensOpenFromTheBottomBar() {
         rule.onNodeWithText("Beállítások").performClick()
-        rule.onNodeWithText("Hajtás Profil").assertIsDisplayed()
+        rule.onNodeWithText("Vezetési profil").assertIsDisplayed()
         screenshot("8-beallitasok")
         rule.onNodeWithText("Hang").performClick()
         screenshot("9-hang")
@@ -93,6 +97,36 @@ class AppScreensTest {
 
         rule.onNodeWithContentDescription("Vissza").performScrollTo().performClick()
         rule.onNodeWithText("Összerakás").assertIsDisplayed()
+    }
+
+    @Test
+    fun settingsKeepTankValuesWhenTheProfileChanges() {
+        fun setSlider(label: String, value: Float) = rule.onNodeWithContentDescription(label).performScrollTo()
+            .performSemanticsAction(SemanticsActions.SetProgress) { it(value) }
+        fun waitForValue(label: String, value: String) = rule.waitUntil(10_000) {
+            rule.onAllNodes(hasContentDescription(label) and hasStateDescription(value)).fetchSemanticsNodes().isNotEmpty()
+        }
+
+        rule.onNodeWithText("Beállítások").performClick()
+        setSlider("Egyenesfutás", 20f)
+        waitForValue("Egyenesfutás", "+20 µs")
+        setSlider("Végsebesség", 50f)
+        waitForValue("Végsebesség", "50%")
+        rule.waitUntil(10_000) { rule.onAllNodesWithText("max. 50%").fetchSemanticsNodes().isNotEmpty() }
+        screenshot("16-beallitasok-egyeni")
+
+        rule.onNodeWithText("Beltéri").performScrollTo().performClick()
+        waitForValue("Végsebesség", "35%")
+        waitForValue("Egyenesfutás", "+20 µs")
+        rule.onNodeWithText("Bal motor forgásiránya fordítva").assertDoesNotExist()
+
+        rule.onNodeWithText("Haladó").performScrollTo().performClick()
+        rule.onNodeWithText("Bal motor forgásiránya fordítva").performScrollTo().assertIsDisplayed()
+        screenshot("17-beallitasok-halado")
+        rule.onNodeWithText("A mostani állás legyen 0°").performScrollTo()
+        screenshot("18-beallitasok-halado-vege")
+        setSlider("Egyenesfutás", 0f)
+        waitForValue("Egyenesfutás", "0 µs")
     }
 
     /** A modell az első kirajzolt képkocka után jelentkezik késznek; az emulátor szoftveresen rajzol, ezért hosszú a határidő. */

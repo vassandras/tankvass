@@ -230,13 +230,21 @@ private:
     return NEUTRAL + (int)(sinf(sweepPhase_) * 400.0f);
   }
 
-  int stick(int us, int trim) const {
+  bool centered(int us) const {
     int d = us - NEUTRAL;
-    if (d >= -tuning_.deadband && d <= tuning_.deadband) d = 0;
-    return clampi(d + trim, -500, 500);
+    return d >= -tuning_.deadband && d <= tuning_.deadband;
+  }
+
+  int stick(int us, int trim) const {
+    return clampi((centered(us) ? 0 : us - NEUTRAL) + trim, -500, 500);
   }
 
   void mix(const RcInput &rc, int &l, int &r) const {
+    // Kozepen allo karoknal a korrekcio sem mozdithatja meg a tankot
+    if (centered(rc.us[0]) && centered(rc.us[1])) {
+      l = r = NEUTRAL;
+      return;
+    }
     int th = stick(rc.us[tuning_.swapSticks ? 1 : 0], tuning_.trim1);
     int st = stick(rc.us[tuning_.swapSticks ? 0 : 1], tuning_.trim2);
     int turn = st * tuning_.mixRatio / 100;

@@ -43,6 +43,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import hu.maus145.dashboard.domain.TankBattery
 import hu.maus145.dashboard.domain.VminAlarmLevel
 import hu.maus145.dashboard.protocol.StopReason
 import hu.maus145.dashboard.protocol.TelemetrySnapshot
@@ -345,23 +346,22 @@ private fun motorInfo(title: String, amps: Float?, telemetry: TelemetrySnapshot)
 }
 
 private fun batteryInfo(uiState: TankUiState): PartInfo {
-    val chemistry = uiState.settings.batteryChemistry
     val shown = reading(uiState.calibratedVbat.takeIf { it > 0f }, "%.1f V")
     val (state, tone) = when (uiState.vminAlarm) {
         VminAlarmLevel.OK -> "Rendben" to Tone.GOOD
         VminAlarmLevel.WARNING -> "Merül" to Tone.WARN
         VminAlarmLevel.CRITICAL -> "Lemerült" to Tone.BAD
-        VminAlarmLevel.WRONG_BATTERY -> "Rossz akkutípus" to Tone.WARN
+        VminAlarmLevel.TOO_HIGH -> "Túl magas" to Tone.WARN
         VminAlarmLevel.NO_DATA -> "Nincs adat" to Tone.UNKNOWN
     }
     return PartInfo(
-        title = "Akku, ${chemistry.displayName}",
+        title = "Akku, ${TankBattery.NAME}",
         state = state,
         tone = tone,
         live = shown,
         rows = listOf(
             "Feszültség" to shown,
-            "Riasztás" to String.format(HU, "%.1f V / %.1f V", chemistry.warnVolts, chemistry.critVolts),
+            "Riasztás" to String.format(HU, "%.1f V / %.1f V", TankBattery.WARN_VOLTS, TankBattery.CRITICAL_VOLTS),
             "Eddigi legkisebb" to reading(uiState.calibratedVmin.takeIf { it > 0f }, "%.1f V"),
             "Hajtás" to when (uiState.telemetry.driveOn) {
                 true -> "bekapcsolva"

@@ -35,7 +35,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import hu.maus145.dashboard.data.DrivingProfileId
 import hu.maus145.dashboard.data.TurretHomeMode
-import hu.maus145.dashboard.domain.BatteryChemistry
 import hu.maus145.dashboard.protocol.TuningFrame
 import hu.maus145.dashboard.ui.components.BluetoothDeviceDialog
 import hu.maus145.dashboard.ui.components.TopStatusBar
@@ -65,9 +64,8 @@ fun MausAppShell(
     onAimStick: (Float, Float) -> Unit,
     onCenterTurret: () -> Unit,
     onApplyProfile: (DrivingProfileId) -> Unit,
-    onSaveCustomProfile: () -> Unit,
-    onUpdateTuning: (DrivingProfileId, TuningFrame) -> Unit,
-    onUpdateBatteryConfig: (BatteryChemistry, Float) -> Unit,
+    onUpdateTuning: (TuningFrame) -> Unit,
+    onUpdateVoltageCalibration: (Float) -> Unit,
     onUpdateTurretHomeMode: (TurretHomeMode) -> Unit,
     onZeroTurretReference: () -> Unit,
     onTriggerQuickSound: (Int) -> Unit,
@@ -261,8 +259,7 @@ fun MausAppShell(
                         uiState = uiState,
                         onUpdateTuning = onUpdateTuning,
                         onApplyProfile = onApplyProfile,
-                        onSaveCustomProfile = onSaveCustomProfile,
-                        onUpdateBatteryConfig = onUpdateBatteryConfig,
+                        onUpdateVoltageCalibration = onUpdateVoltageCalibration,
                         onUpdateTurretHomeMode = onUpdateTurretHomeMode,
                         onZeroTurretReference = onZeroTurretReference,
                         modifier = contentMod

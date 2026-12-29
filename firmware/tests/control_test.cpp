@@ -291,6 +291,17 @@ static void batteryTracksLowestUntilReset() {
   b.resetMin();
   CHECK(b.min() == 12.0f);
 }
+static void trimNeverMovesAStandingTank() {
+  Rig r;
+  r.send({255, 1, 227, 227, 25, 60, 100, 100, 0, 254}); // Mindket korrekcio +100 us
+  r.run(3000);
+  CHECK(r.o.left == NEUTRAL && r.o.right == NEUTRAL);
+  r.send({255, 1, 127, 227, 25, 60, 100, 100, 0, 254});
+  r.rc.us[0] = 1700;
+  r.run(3000);
+  CHECK(r.o.left == 1680 && r.o.right == 1560);
+}
+
 int main() {
   bootsNeutralAndArmsAfterHold();
   drivesAndRespectsMaxSpeed();
@@ -314,6 +325,7 @@ int main() {
   onlyFirstPhoneIsAccepted();
   survivesMillisWrap();
   batteryTracksLowestUntilReset();
-  printf(failures ? "SIKERTELEN: %d hiba\n" : "SIKERES: 22 teszt\n", failures);
+  trimNeverMovesAStandingTank();
+  printf(failures ? "SIKERTELEN: %d hiba\n" : "SIKERES: 23 teszt\n", failures);
   return failures != 0;
 }

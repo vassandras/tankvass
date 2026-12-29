@@ -39,6 +39,11 @@ object TankMixer {
         val effectiveCh1 = if (tuning.swapCh1Ch2) ch2Us else ch1Us
         val effectiveCh2 = if (tuning.swapCh1Ch2) ch1Us else ch2Us
 
+        // Középen álló karoknál a korrekció sem mozdíthatja meg a tankot
+        if (abs(effectiveCh1 - NEUTRAL_US) <= tuning.deadbandUs && abs(effectiveCh2 - NEUTRAL_US) <= tuning.deadbandUs) {
+            return EscTargetOutputs(NEUTRAL_US, NEUTRAL_US)
+        }
+
         val throttleDelta = applyDeadbandAndTrim(
             rawUs = effectiveCh1,
             trimUs = tuning.ch1TrimUs,

@@ -1,7 +1,7 @@
 package hu.maus145.dashboard.transport
 
-import hu.maus145.dashboard.domain.BatteryChemistry
 import hu.maus145.dashboard.domain.BatteryEstimator
+import hu.maus145.dashboard.domain.TankBattery
 import hu.maus145.dashboard.domain.VminAlarmLevel
 import hu.maus145.dashboard.protocol.Ek2Mode
 import hu.maus145.dashboard.protocol.Ek2Target
@@ -42,20 +42,17 @@ class SimulatorTankTransportTest {
     @Test
     fun voltageSagAndResetVminWork() = runTest {
         val sim = SimulatorTankTransport(TestScope(), autoStartLoop = false)
-        for (battery in BatteryChemistry.entries) {
-            fun alarm() = BatteryEstimator.evaluateVminAlarm(sim.telemetry.value.vminVolts, battery)
-            sim.setBattery(battery)
-            sim.stepSimulation(0.016f)
-            assertEquals(battery.name, VminAlarmLevel.OK, alarm())
-            val volts = sim.telemetry.value.vbatVolts
-            assertTrue("${battery.name}: $volts V", volts in battery.warnVolts..battery.fullVolts)
+        fun alarm() = BatteryEstimator.evaluateVminAlarm(sim.telemetry.value.vminVolts)
+        sim.stepSimulation(0.016f)
+        assertEquals(VminAlarmLevel.OK, alarm())
+        val volts = sim.telemetry.value.vbatVolts
+        assertTrue("$volts V", volts in TankBattery.WARN_VOLTS..TankBattery.FULL_VOLTS)
 
-            sim.triggerSimulatedVoltageSag()
-            assertEquals(battery.name, VminAlarmLevel.CRITICAL, alarm())
+        sim.triggerSimulatedVoltageSag()
+        assertEquals(VminAlarmLevel.CRITICAL, alarm())
 
-            sim.sendFrame(MausProtocol.encodeSystem(SystemCommand.RESET_VMIN))
-            sim.stepSimulation(0.016f)
-            assertEquals(battery.name, VminAlarmLevel.OK, alarm())
-        }
+        sim.sendFrame(MausProtocol.encodeSystem(SystemCommand.RESET_VMIN))
+        sim.stepSimulation(0.016f)
+        assertEquals(VminAlarmLevel.OK, alarm())
     }
 }
