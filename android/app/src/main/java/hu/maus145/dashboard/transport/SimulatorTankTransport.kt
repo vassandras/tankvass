@@ -72,13 +72,14 @@ class SimulatorTankTransport(
     private var directD7Us = 1500
     private var benediniPos = 1
     private var failSafeCount = 0
-    private var battery = BatteryChemistry.LIPO_2S
+    private var battery = BatteryChemistry.LIPO_3S
     private var vminVolts = 11.8f * voltageScale
 
-    /** A modell 12 V-os akkura készült; 2S-nél arányosan kisebb feszültséget ad. */
+    /** A modell 3S akkura készült, más akkunál arányosan skáláz. */
     private val voltageScale: Float get() = battery.critVolts / BatteryChemistry.LIPO_3S.critVolts
     private var ch3KillSwitch = false
-    private var logicBatteryLow = false
+    private var driveOn = true
+    private var awaitingNeutral = false
     private var loopJob: Job? = null
 
     init {
@@ -140,18 +141,20 @@ class SimulatorTankTransport(
         }
     }
 
-    fun toggleSimulatedLogicBatteryLow(): Boolean {
-        logicBatteryLow = !logicBatteryLow
-        appendLog(
-            if (logicBatteryLow) "SIM PWR: Vezérlőakku lemerülése szimulálva (9,2 V)!"
-            else "SIM PWR: Vezérlőakku visszaállítva (11,9 V)"
-        )
-        return logicBatteryLow
+    /** Mint a firmware-ben: visszakapcsolás után csak semleges parancs után indul újra. */
+    fun toggleSimulatedDrivePower(): Boolean {
+        driveOn = !driveOn
+        if (!driveOn) {
+            stopTracks()
+            awaitingNeutral = true
+        }
+        appendLog(if (driveOn) "SIM PWR: Hajtás főkapcsoló be" else "SIM PWR: Hajtás főkapcsoló ki")
+        return driveOn
     }
 
     fun stepSimulation(dtSeconds: Float) {
-        val (targetD6, targetD7) = when {
-            estopActive || ch3KillSwitch -> 1500 to 1500
+        val (commandD6, commandD7) = when {
+            estopActive || ch3KillSwitch || !driveOn -> 1500 to 1500
             directDriveActive -> directD6Us to directD7Us
             testerActive && (testerTarget == 0 || testerTarget == 1 || testerTarget == 2) -> {
                 val l = if (testerTarget == 0 || testerTarget == 1) testerUs else 1500
@@ -163,6 +166,9 @@ class SimulatorTankTransport(
                 out.targetD6Us to out.targetD7Us
             }
         }
+
+        if (driveOn && commandD6 == 1500 && commandD7 == 1500) awaitingNeutral = false
+        val (targetD6, targetD7) = if (awaitingNeutral) 1500 to 1500 else commandD6 to commandD7
 
         val d6Us = left.step(targetD6, tuning.slewRatePct, dtSeconds)
         val d7Us = right.step(targetD7, tuning.slewRatePct, dtSeconds)
@@ -186,7 +192,7 @@ class SimulatorTankTransport(
             slewRatePct = tuning.slewRatePct,
             benediniPos = benediniPos,
             failSafeCount = failSafeCount,
-            logicVolts = if (logicBatteryLow) 9.2f else 11.9f,
+            driveOn = driveOn,
             mcuTempC = 32 + (load * 4f).toInt(),
             rxHz = 50,
             estopActive = estopActive,
@@ -200,7 +206,7 @@ class SimulatorTankTransport(
     }
 
     private fun stepTurret(dtSeconds: Float) {
-        if (estopActive || ch3KillSwitch) return
+        if (estopActive || ch3KillSwitch || !driveOn) return
         gunDeg = (gunDeg + gunInput * 12f * dtSeconds).coerceIn(-5f, 15f)
         if (d9Us != 1500) turretHoming = false
         val step = if (turretHoming) {

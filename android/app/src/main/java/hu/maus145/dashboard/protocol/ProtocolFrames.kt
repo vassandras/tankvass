@@ -136,8 +136,10 @@ data class TelemetrySnapshot(
     val slewRatePct: Int,
     val benediniPos: Int,
     val failSafeCount: Int,
-    /** Külön 3S vezérlőakku; `null`, ha nincs mérés. */
-    val logicVolts: Float? = null,
+    /** Kap-e áramot a hajtás a főkapcsoló után; `null`, ha nincs mérés. */
+    val driveOn: Boolean? = null,
+    /** A vezérlő feszültségesés miatt indult újra; a VMIN nullázása nyugtázza. */
+    val brownout: Boolean = false,
     val mcuTempC: Int = 31,
     val rxHz: Int = 50,
     /** Vezérlő oldali VÉSZSTOP visszaigazolás (`E:`); `null`, ha a firmware nem küldi. */

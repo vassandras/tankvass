@@ -43,9 +43,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import hu.maus145.dashboard.domain.BatteryChemistry
 import hu.maus145.dashboard.domain.VminAlarmLevel
 import hu.maus145.dashboard.protocol.StopReason
+import hu.maus145.dashboard.protocol.TelemetrySnapshot
 import hu.maus145.dashboard.transport.ConnectionStatus
 import hu.maus145.dashboard.transport.TransportMode
 import hu.maus145.dashboard.ui.TankUiState
@@ -69,9 +69,8 @@ private enum class TankPart(val id: String, val label: String, val onLeft: Boole
     LEFT("left", "Bal motor", true, 196.dp),
     RIGHT("right", "Jobb motor", true, 254.dp),
     CONTROLLER("esp", "Vezérlő", true, 312.dp),
-    DRIVE_BATTERY("drive", "Hajtásakku", false, 196.dp),
-    SOUND("sound", "Hang", false, 254.dp),
-    LOGIC_BATTERY("logic", "Vezérlőakku", false, 312.dp)
+    BATTERY("battery", "Akku", false, 196.dp),
+    SOUND("sound", "Hang", false, 254.dp)
 }
 
 private enum class Tone { GOOD, WARN, BAD, UNKNOWN }
@@ -263,6 +262,7 @@ private fun wholeTankInfo(uiState: TankUiState): PartInfo {
         uiState.isEstopActive -> "Leállítva" to Tone.BAD
         !isLinkUp(uiState) -> "Nincs kapcsolat" to Tone.BAD
         isKilled -> "A Futaba leállította" to Tone.BAD
+        uiState.telemetry.driveOn == false -> "Hajtás kikapcsolva" to Tone.WARN
         uiState.transportMode == TransportMode.SIMULATOR -> "Szimulátor" to Tone.WARN
         else -> "Csatlakozva" to Tone.GOOD
     }
@@ -290,8 +290,8 @@ private fun partInfo(part: TankPart, uiState: TankUiState): PartInfo {
             live = degrees(telemetry.turretDeg),
             rows = listOf("Elfordulás" to degrees(telemetry.turretDeg), "Löveg emelése" to degrees(telemetry.gunDeg))
         )
-        TankPart.LEFT -> motorInfo("Bal motor", telemetry.leftAmps, telemetry.driveTempC, telemetry.stopReason)
-        TankPart.RIGHT -> motorInfo("Jobb motor", telemetry.rightAmps, telemetry.driveTempC, telemetry.stopReason)
+        TankPart.LEFT -> motorInfo("Bal motor", telemetry.leftAmps, telemetry)
+        TankPart.RIGHT -> motorInfo("Jobb motor", telemetry.rightAmps, telemetry)
         TankPart.CONTROLLER -> PartInfo(
             title = "Vezérlő",
             state = if (uiState.isEstopActive) "Leállítva" else "Fut",
@@ -303,14 +303,7 @@ private fun partInfo(part: TankPart, uiState: TankUiState): PartInfo {
                 "Chip hőmérséklete" to "${telemetry.mcuTempC} °C"
             )
         )
-        TankPart.DRIVE_BATTERY -> batteryInfo(
-            "Hajtásakku", uiState.settings.batteryChemistry, uiState.calibratedVbat, uiState.vminAlarm,
-            "Eddigi legkisebb" to reading(uiState.calibratedVmin.takeIf { it > 0f }, "%.1f V")
-        )
-        TankPart.LOGIC_BATTERY -> batteryInfo(
-            "Vezérlőakku", BatteryChemistry.LIPO_3S, telemetry.logicVolts, uiState.logicAlarm,
-            "Mit táplál" to "vezérlő, hang"
-        )
+        TankPart.BATTERY -> batteryInfo(uiState)
         TankPart.SOUND -> PartInfo(
             title = "Hang",
             state = "Kézi indítás",
@@ -321,10 +314,11 @@ private fun partInfo(part: TankPart, uiState: TankUiState): PartInfo {
     }
 }
 
-private fun motorInfo(title: String, amps: Float?, driveTempC: Float?, stopReason: StopReason?): PartInfo {
+private fun motorInfo(title: String, amps: Float?, telemetry: TelemetrySnapshot): PartInfo {
     val (state, tone) = when {
-        stopReason == StopReason.OVERCURRENT -> "Túláram miatt állt le" to Tone.BAD
-        stopReason == StopReason.OVERHEAT -> "Melegedés miatt állt le" to Tone.BAD
+        telemetry.stopReason == StopReason.OVERCURRENT -> "Túláram miatt állt le" to Tone.BAD
+        telemetry.stopReason == StopReason.OVERHEAT -> "Melegedés miatt állt le" to Tone.BAD
+        telemetry.driveOn == false -> "Hajtás kikapcsolva" to Tone.UNKNOWN
         amps == null -> "Nincs adat" to Tone.UNKNOWN
         else -> "Rendben" to Tone.GOOD
     }
@@ -333,19 +327,14 @@ private fun motorInfo(title: String, amps: Float?, driveTempC: Float?, stopReaso
         state = state,
         tone = tone,
         live = reading(amps, "%.1f A"),
-        rows = listOf("Áram" to reading(amps, "%.1f A"), "Legmelegebb hajtás" to reading(driveTempC, "%.0f °C"))
+        rows = listOf("Áram" to reading(amps, "%.1f A"), "Legmelegebb hajtás" to reading(telemetry.driveTempC, "%.0f °C"))
     )
 }
 
-private fun batteryInfo(
-    title: String,
-    chemistry: BatteryChemistry,
-    volts: Float?,
-    alarm: VminAlarmLevel,
-    extraRow: Pair<String, String>
-): PartInfo {
-    val shown = reading(volts?.takeIf { it > 0f }, "%.1f V")
-    val (state, tone) = when (alarm) {
+private fun batteryInfo(uiState: TankUiState): PartInfo {
+    val chemistry = uiState.settings.batteryChemistry
+    val shown = reading(uiState.calibratedVbat.takeIf { it > 0f }, "%.1f V")
+    val (state, tone) = when (uiState.vminAlarm) {
         VminAlarmLevel.OK -> "Rendben" to Tone.GOOD
         VminAlarmLevel.WARNING -> "Merül" to Tone.WARN
         VminAlarmLevel.CRITICAL -> "Lemerült" to Tone.BAD
@@ -353,14 +342,19 @@ private fun batteryInfo(
         VminAlarmLevel.NO_DATA -> "Nincs adat" to Tone.UNKNOWN
     }
     return PartInfo(
-        title = "$title, ${chemistry.displayName}",
+        title = "Akku, ${chemistry.displayName}",
         state = state,
         tone = tone,
         live = shown,
         rows = listOf(
             "Feszültség" to shown,
             "Riasztás" to String.format(HU, "%.1f V / %.1f V", chemistry.warnVolts, chemistry.critVolts),
-            extraRow
+            "Eddigi legkisebb" to reading(uiState.calibratedVmin.takeIf { it > 0f }, "%.1f V"),
+            "Hajtás" to when (uiState.telemetry.driveOn) {
+                true -> "bekapcsolva"
+                false -> "kikapcsolva"
+                null -> "–"
+            }
         )
     )
 }

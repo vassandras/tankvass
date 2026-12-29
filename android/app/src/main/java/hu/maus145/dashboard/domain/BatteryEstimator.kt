@@ -16,7 +16,7 @@ enum class BatteryChemistry(
 }
 
 enum class VminAlarmLevel {
-    /** Nincs mérés, vagy a hajtásakku ki van kapcsolva. */
+    /** Nincs mérés: a vezérlő USB-ről megy, vagy nem küldi. */
     NO_DATA,
     OK,
 

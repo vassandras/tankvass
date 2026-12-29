@@ -149,19 +149,20 @@ fun TopStatusBar(
             VminAlarmLevel.CRITICAL ->
                 String.format(hu, "Kritikus akkufeszültség: %.1f V (határ: %.1f V)", uiState.calibratedVmin, chemistry.critVolts) to mausColors.error
             VminAlarmLevel.WARNING ->
-                String.format(hu, "Merül a hajtásakku: %.1f V (határ: %.1f V)", uiState.calibratedVmin, chemistry.warnVolts) to mausColors.warning
+                String.format(hu, "Merül az akku: %.1f V (határ: %.1f V)", uiState.calibratedVmin, chemistry.warnVolts) to mausColors.warning
             VminAlarmLevel.WRONG_BATTERY -> "Rossz akkutípus: ${chemistry.displayName} van beállítva" to mausColors.warning
             VminAlarmLevel.OK, VminAlarmLevel.NO_DATA -> null to mausColors.warning
         }
-        if (alarmText != null) {
+        val brownoutText = if (uiState.telemetry.brownout) "A vezérlő feszültségesés miatt újraindult. Nyugtázás: Szerviz, VMIN nullázása" else null
+        listOfNotNull(alarmText?.let { it to alarmColor }, brownoutText?.let { it to mausColors.error }).forEach { (text, color) ->
             Text(
-                text = alarmText,
+                text = text,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(alarmColor.copy(alpha = 0.16f))
+                    .background(color.copy(alpha = 0.16f))
                     .padding(horizontal = 16.dp, vertical = 8.dp),
                 style = MaterialTheme.typography.labelLarge,
-                color = alarmColor
+                color = color
             )
         }
     }

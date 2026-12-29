@@ -216,8 +216,7 @@ function buildElectronics(m) {
   const lab = (w, h, d, text, bg) => mesh(new T.BoxGeometry(w, h, d), new T.MeshStandardMaterial({ map: label(text, bg), roughness: 0.6 }));
   const std = (c) => new T.MeshStandardMaterial({ color: c, roughness: 0.55 });
   g.add(box(2.1, 0.05, 7.0, std(0x23272b), 0, 0.62, -0.1));
-  part('drive', 0.52, 0.9, 1.7, lab(0.85, 0.5, 1.7, '2S', '#1d5fa8'));
-  part('logic', -0.55, 0.86, 1.7, lab(0.75, 0.42, 1.4, '3S', '#c4681a'));
+  part('battery', 0, 0.9, 1.7, lab(0.95, 0.5, 1.7, '3S', '#1d5fa8'));
   const esp = std(0x14663f);
   part('esp', 0, 0.72, 0.1, mesh(new T.BoxGeometry(0.95, 0.06, 1.0), esp), box(0.42, 0.09, 0.5, m.grey, 0, 0.07, 0.15), box(0.24, 0.1, 0.16, m.grey, 0, 0.06, -0.42), box(0.06, 0.08, 0.8, std(0x111111), 0.4, 0.06, 0), box(0.06, 0.08, 0.8, std(0x111111), -0.4, 0.06, 0));
   part('sound', 0, 0.85, 3.05, cyl(0.42, 0.24, std(0x16181a), 0, 0.05, 0, 0.5, 32), cyl(0.36, 0.26, std(0x5e8d9c), 0, 0.06, 0, 0.36, 32), cyl(0.14, 0.3, std(0x16181a), 0, 0.06, 0));

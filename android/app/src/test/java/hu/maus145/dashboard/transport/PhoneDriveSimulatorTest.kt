@@ -37,6 +37,26 @@ class PhoneDriveSimulatorTest {
     }
 
     @Test
+    fun mainSwitchOffStopsTheTracksButStillShowsTheBattery() = runTest {
+        val sim = SimulatorTankTransport(TestScope(), autoStartLoop = false)
+        sim.drive(PhoneSticks(throttle = 1f), 3f)
+
+        sim.toggleSimulatedDrivePower()
+        sim.drive(PhoneSticks(throttle = 1f), 0.1f)
+        assertEquals(false, sim.telemetry.value.driveOn)
+        assertEquals(1500, sim.telemetry.value.d6Us)
+        assertTrue(sim.telemetry.value.vbatVolts > 12f)
+
+        // Visszakapcsolva a kitolva tartott kar nem indíthatja el
+        sim.toggleSimulatedDrivePower()
+        sim.drive(PhoneSticks(throttle = 1f), 1f)
+        assertEquals(1500, sim.telemetry.value.d6Us)
+        sim.drive(PhoneSticks(), 0.1f)
+        sim.drive(PhoneSticks(throttle = 1f), 3f)
+        assertEquals(1670, sim.telemetry.value.d6Us)
+    }
+
+    @Test
     fun estopStopsAtOnceAndIgnoresTheHeldStick() = runTest {
         val sim = SimulatorTankTransport(TestScope(), autoStartLoop = false)
         sim.drive(PhoneSticks(throttle = 1f, turret = 1f), 3f)

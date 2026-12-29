@@ -266,6 +266,7 @@ private fun BoxScope.NoticePill(uiState: TankUiState, onReleaseEstop: () -> Unit
             return
         }
         uiState.virtualCh3KillActive -> Triple("A Futaba CH3 leállító aktív", mausColors.stopSurface, mausColors.onStopSurface)
+        uiState.telemetry.driveOn == false -> Triple("A hajtás ki van kapcsolva", mausColors.warning, mausColors.onAccent)
         uiState.transportMode == TransportMode.HC05_LIVE ->
             Triple("Éles módban a Futaba vezet, a botkormányok itt tiltva vannak", mausColors.petrol, Color.White)
         uiState.isReverseHeld -> Triple("Tolatás előtt 2 másodperc szünet", mausColors.warning, mausColors.onAccent)

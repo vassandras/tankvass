@@ -53,7 +53,7 @@ class MainActivity : ComponentActivity() {
             onStartPreFlight = { viewModel.startPreFlightCheck(elevatedTracksConfirmed = true) },
             onToggleCh3KillSwitch = viewModel::toggleVirtualCh3KillSwitch,
             onSimulateVoltageSag = viewModel::simulateVoltageSag,
-            onToggleLogicBatteryLow = viewModel::toggleSimulatedLogicBatteryLow,
+            onToggleDrivePower = viewModel::toggleSimulatedDrivePower,
             onSimulateFailSafe = viewModel::simulateFailSafe,
             onToggleSimAudioMute = viewModel::toggleSimAudioMute,
             onSetEk2Mode = viewModel::setEk2Mode,

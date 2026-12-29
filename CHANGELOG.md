@@ -33,9 +33,9 @@ A nyitott feladatok, hardveres kérdések és architektúra-döntések a [ROADMA
 - **Hibás beépített `.hex` eltávolítva** az appból.
 - **USB-engedélykérés javítva:** Android 14-től a rendszer kivételt dobott rá, így a firmware-telepítés nem indulhatott el.
 - **ESP32 firmware alapjai** (`firmware/tankvass_esp32`): az Arduino, a HC-05 és a Benedini helyett. Egyetlen párosított telefont fogad el. Hardveren még nem futott.
-- **Vezérlőakku:** az 5 V-os sín helyett a külön 3S akkut méri és jelzi az app (`LV:` mező).
 - **Túláram- és hővédelem:** oldalanként mért áram és hajtás-hőmérséklet az Áttekintésen; leálláskor az app kiírja az okot. Új telemetriamezők: `F:` (leállás oka), `I:bal,jobb` (A), `MT:` (°C), hiányzó mérésnél `-`.
-- **2S LiPo akkutípus:** a meglévő választóban, ez az alapérték, mert a hajtás 2S-ről megy (`2026-12-28`, felhasználói döntés); a VMIN-riasztás 2S-nél 7,0 V és 6,4 V, a többi típusnál marad 10,5 V és 9,5 V. Ha a mért feszültség túl magas a beállított akkuhoz, az app „Rossz akkutípus” figyelmeztetést ad. A szimulátor követi a beállítást.
+- **Egy 3S akku** (`2026-12-28`, felhasználói döntés): egy akku táplálja a hajtást, a vezérlőt és a hangot. Ez az alapérték 10,5 V és 9,5 V riasztással; a külön vezérlőakku kikerült az appból, a 3D modellből és a firmware-ből. Az app külön jelzi, ha a hajtás főkapcsolója ki van kapcsolva (`D:`), és ha a vezérlő feszültségesés miatt újraindult (`BO:`).
+- **2S LiPo** is választható 7,0 V és 6,4 V riasztással. Ha a mért feszültség túl magas a beállított akkuhoz, az app „Rossz akkutípus” figyelmeztetést ad.
 - **CI:** minden feltöltésnél app- és firmware-tesztek, lint, debug APK és ESP32 fordítás.
 - **Fizikai padteszt (`v1.2.0`):** `v6.docx` 7.1 fizikai padteszt elvégzése a kész hardveren.
 

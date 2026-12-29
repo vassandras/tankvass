@@ -184,6 +184,7 @@ public:
 
   bool estop() const { return reason_ != StopReason::NONE; }
   StopReason stopReason() const { return reason_; }
+  bool driveOn() const { return driveOn_; }
   uint32_t failSafeCount() const { return failSafes_; }
   int slew() const { return tuning_.slew; }
   int soundPos() const { return soundPos_; }

@@ -62,11 +62,10 @@ data class TankUiState(
     val transportMode: TransportMode = TransportMode.SIMULATOR,
     val health: ConnectionHealth = ConnectionHealth(),
     val telemetry: TelemetrySnapshot = TelemetrySnapshot(1500, 1500, 1500, 1500, 1500, 1500, 8.4f, 8.0f, 25, 1, 0),
-    val calibratedVbat: Float = 8.4f,
-    val calibratedVmin: Float = 8.0f,
+    val calibratedVbat: Float = 12.4f,
+    val calibratedVmin: Float = 11.8f,
     val batteryPercent: Int = 93,
     val vminAlarm: VminAlarmLevel = VminAlarmLevel.OK,
-    val logicAlarm: VminAlarmLevel = VminAlarmLevel.NO_DATA,
     val isEstopActive: Boolean = false,
     val isSyncingTuning: Boolean = false,
     val pairedDevices: List<PairedBluetoothDevice> = emptyList(),
@@ -90,7 +89,6 @@ data class TankUiState(
     val firmwareFlashProgress: Int = 0,
     val firmwareFlashStatus: String = "Csatlakoztasd az Arduinót USB-OTG kábellel",
     val virtualCh3KillActive: Boolean = false,
-    val isLogicBatteryLowSimulated: Boolean = false,
     val isSimAudioMuted: Boolean = false,
     /** Tolatás előtt az ESC 2 s semlegest vár. */
     val isReverseHeld: Boolean = false,
@@ -123,7 +121,6 @@ class TankViewModel(application: Application) : AndroidViewModel(application) {
     private var phoneDriveJob: Job? = null
     private var sticks = PhoneSticks()
     private var lastLoggedAlarm: VminAlarmLevel = VminAlarmLevel.OK
-    private var lastLoggedLogicAlarm: VminAlarmLevel = VminAlarmLevel.NO_DATA
     private var startupAutoConnectAttempted = false
     private val timeFormat = SimpleDateFormat("HH:mm:ss", Locale.getDefault())
 
@@ -206,19 +203,8 @@ class TankViewModel(application: Application) : AndroidViewModel(application) {
                     val calVbat = BatteryEstimator.applyCalibration(snap.vbatVolts, persisted.vCalFactor)
                     val calVmin = BatteryEstimator.applyCalibration(snap.vminVolts, persisted.vCalFactor)
                     val alarm = BatteryEstimator.evaluateVminAlarm(calVmin, persisted.batteryChemistry)
-                    val logicAlarm = BatteryEstimator.evaluateVminAlarm(snap.logicVolts ?: 0f, BatteryChemistry.LIPO_3S)
-                    if (logicAlarm != lastLoggedLogicAlarm) {
-                        lastLoggedLogicAlarm = logicAlarm
-                        val volts = String.format(Locale.US, "%.1f", snap.logicVolts ?: 0f)
-                        when (logicAlarm) {
-                            VminAlarmLevel.CRITICAL ->
-                                addEvent("TÁPELLÁTÁS", LogLevel.CRIT, "A vezérlőakku lemerült ($volts V). Állj le és töltsd fel!")
-                            VminAlarmLevel.WARNING ->
-                                addEvent("TÁPELLÁTÁS", LogLevel.WARN, "A vezérlőakku merül ($volts V).")
-                            VminAlarmLevel.WRONG_BATTERY ->
-                                addEvent("TÁPELLÁTÁS", LogLevel.WARN, "A vezérlőakku feszültsége túl magas ($volts V), 3S kell.")
-                            VminAlarmLevel.OK, VminAlarmLevel.NO_DATA -> Unit
-                        }
+                    if (snap.brownout && !_uiState.value.telemetry.brownout) {
+                        addEvent("TÁPELLÁTÁS", LogLevel.CRIT, "A vezérlő feszültségesés miatt újraindult. Töltsd fel vagy ellenőrizd az akkut!")
                     }
                     if (alarm != lastLoggedAlarm) {
                         lastLoggedAlarm = alarm
@@ -238,8 +224,7 @@ class TankViewModel(application: Application) : AndroidViewModel(application) {
                             calibratedVbat = calVbat,
                             calibratedVmin = calVmin,
                             batteryPercent = BatteryEstimator.estimatePercent(calVbat, persisted.batteryChemistry),
-                            vminAlarm = alarm,
-                            logicAlarm = logicAlarm
+                            vminAlarm = alarm
                         )
                     }
                 }
@@ -495,11 +480,10 @@ class TankViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun toggleSimulatedLogicBatteryLow() {
+    fun toggleSimulatedDrivePower() {
         if (_uiState.value.transportMode == TransportMode.SIMULATOR) {
-            val active = simulatorTransport.toggleSimulatedLogicBatteryLow()
-            _uiState.update { it.copy(isLogicBatteryLowSimulated = active) }
-            if (active && !_uiState.value.isSimAudioMuted) simAudio.playAlarmBeep(critical = true)
+            val on = simulatorTransport.toggleSimulatedDrivePower()
+            addEvent("TÁPELLÁTÁS", LogLevel.INFO, if (on) "Hajtás főkapcsoló be." else "Hajtás főkapcsoló ki.")
         }
     }
 

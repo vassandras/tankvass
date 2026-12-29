@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -31,9 +32,11 @@ class AppScreensTest {
         waitForTankModel()
         screenshot("1-fooldal")
 
-        rule.onNodeWithText("Hajtásakku").performClick()
+        rule.onNodeWithText("Akku").performClick()
         rule.onNodeWithText("Eddigi legkisebb").assertIsDisplayed()
-        screenshot("2-fooldal-hajtasakku")
+        rule.onNodeWithText("10,5 V / 9,5 V").assertIsDisplayed()
+        rule.onNodeWithText("bekapcsolva").assertIsDisplayed()
+        screenshot("2-fooldal-akku")
 
         rule.onNodeWithText("VÉSZSTOP").performClick()
         rule.onNodeWithText("A tank leállt").assertIsDisplayed()
@@ -94,6 +97,14 @@ class AppScreensTest {
         rule.onNodeWithText("Szerviz").performClick()
         rule.onNodeWithText("Próbák").assertIsDisplayed()
         screenshot("11-szerviz")
+
+        rule.onNodeWithText("Főkapcsoló ki").performScrollTo().performClick()
+        rule.onNodeWithText("Áttekintés").performClick()
+        rule.onNodeWithText("Akku").performClick()
+        rule.onNodeWithText("Rendben").assertIsDisplayed()
+        rule.onNodeWithText("kikapcsolva").assertIsDisplayed()
+        waitForTankModel()
+        screenshot("12-fooldal-fokapcsolo-ki")
     }
 
     private fun waitForText(text: String) = rule.waitUntil(30_000) {

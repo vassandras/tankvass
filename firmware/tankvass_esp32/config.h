@@ -13,14 +13,14 @@ constexpr int PAIRING_BUTTON = 0;       // Az ESP32-lap BOOT gombja
 constexpr int I2C_SDA = 21;
 constexpr int I2C_SCL = 22;
 constexpr int TEMPERATURE = 16;         // DS18B20 adatvonal, 4,7k felhuzas
-constexpr int LOGIC_BATTERY = 32;       // Vezerloakku (3S), 47k + 10k oszto
+constexpr int BATTERY = 32;             // Az egyetlen 3S akku a logikai kapcsolo utan, 47k + 10k oszto
 }
 
 namespace config {
 constexpr char BT_NAME[] = "TankVass";
 constexpr uint32_t PAIRING_HOLD_MS = 3000; // Ennyi gombnyomas torli a parositott telefont
-constexpr float LOGIC_DIVIDER = (47.0f + 10.0f) / 10.0f;
-constexpr float LOGIC_MIN_VOLTS = 5.0f; // Ez alatt USB-rol megy, nincs vezerloakku
+constexpr float BATTERY_DIVIDER = (47.0f + 10.0f) / 10.0f;
+constexpr float BATTERY_MIN_VOLTS = 5.0f; // Ez alatt USB-rol megy, nincs akku
 constexpr uint8_t INA226_LEFT_ADDR = 0x40;
 constexpr uint8_t INA226_RIGHT_ADDR = 0x41;
 constexpr float SHUNT_OHMS = 0.075f / 100.0f; // 100 A / 75 mV
@@ -50,7 +50,7 @@ constexpr float MAX_DRIVE_CELSIUS = 70.0f;
 constexpr uint32_t REVERSE_NEUTRAL_HOLD_MS = 2000;
 constexpr uint32_t ARM_NEUTRAL_MS = 1000;          // Indulas es a hajtas bekapcsolasa utan ennyi semleges az ESC-nek
 
-// Hajtasakku jelenlete a bal INA226 alapjan (2S es 3S eseten is jo hiszterezis)
+// Kap-e aramot a hajtas: a bal INA226 a fokapcsolo utan mer, a 0 V kikapcsolt hajtast jelent
 constexpr float DRIVE_ON_VOLTS = 5.0f;
 constexpr float DRIVE_OFF_VOLTS = 4.0f;
 }

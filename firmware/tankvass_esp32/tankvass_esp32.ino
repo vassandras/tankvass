@@ -1,5 +1,6 @@
 #include <Wire.h>
 #include <esp_task_wdt.h>
+#include "battery.h"
 #include "config.h"
 #include "control.h"
 #include "phone_link.h"
@@ -17,9 +18,11 @@ static portMUX_TYPE stateMux = portMUX_INITIALIZER_UNLOCKED;
 static control::Controller controller;
 static control::RcInput lastRc;
 static control::Outputs lastOut;
-static float driveVolts = 0.0f, amps[2] = {NAN, NAN}, driveCelsius = NAN; // stateMux vedi
+static float amps[2] = {NAN, NAN}, driveCelsius = NAN; // stateMux vedi
+static bool driveMeasured = false;                     // stateMux vedi
 
-static float vbat = 0.0f, vmin = 0.0f; // 0 = nincs meres
+static BatteryMeter battery;
+static bool brownout = false; // Feszultsegeses miatt indult ujra; a VMIN nullazasa nyugtazza
 static volatile bool vminReset = false;
 
 static void writePulse(int pin, int us) { ledcWrite(pin, (uint32_t)us * (1UL << PWM_BITS) / (1000000UL / PWM_HZ)); }
@@ -77,7 +80,7 @@ static void sensorTask(void *) {
       amps[i] = ampsOk[i] ? a[i] : NAN;
     }
     if (voltsOk) controller.setDriveVolts(v, nowMs);
-    driveVolts = voltsOk ? v : 0.0f;
+    driveMeasured = voltsOk;
     if (temperatureOk) controller.setDriveTemperature(t);
     if (temperatureDue) driveCelsius = temperatureOk ? t : NAN;
     portEXIT_CRITICAL(&stateMux);
@@ -101,7 +104,8 @@ static void sendTelemetry(uint32_t nowMs) {
     rateMs = nowMs;
   }
   portENTER_CRITICAL(&stateMux);
-  float v = driveVolts, left = amps[0], right = amps[1], celsius = driveCelsius;
+  const char *drive = !driveMeasured ? "-" : controller.driveOn() ? "1" : "0";
+  float left = amps[0], right = amps[1], celsius = driveCelsius;
   control::RcInput rc = lastRc;
   control::Outputs out = lastOut;
   int stop = (int)controller.stopReason();
@@ -109,23 +113,18 @@ static void sendTelemetry(uint32_t nowMs) {
   int slew = controller.slew(), pos = controller.soundPos();
   portEXIT_CRITICAL(&stateMux);
 
-  if (v < config::DRIVE_OFF_VOLTS) vbat = 0.0f; // Nincs meres vagy ki van kapcsolva a hajtas
-  else vbat = vbat > 0.0f ? vbat * 0.85f + v * 0.15f : v;
+  battery.update(analogReadMilliVolts(pins::BATTERY) / 1000.0f * config::BATTERY_DIVIDER);
   if (vminReset) {
     vminReset = false;
-    vmin = vbat;
+    battery.resetMin();
+    brownout = false;
   }
-  if (vbat > 0.0f && (vmin == 0.0f || vbat < vmin)) vmin = vbat;
-  static float logic = NAN;
-  float logicNow = analogReadMilliVolts(pins::LOGIC_BATTERY) / 1000.0f * config::LOGIC_DIVIDER;
-  if (logicNow < config::LOGIC_MIN_VOLTS) logic = NAN;
-  else logic = isnan(logic) ? logicNow : logic * 0.9f + logicNow * 0.1f;
 
-  char line[200], l[12], r[12], t[12], b[12];
+  char line[200], l[12], r[12], t[12];
   int n = snprintf(line, sizeof line,
-                   "T:%d,%d,%d,%d;M:%d,%d;V:%.1f;VMIN:%.1f;S:%d;B:%d;FS:%u;E:%d;LV:%s;TMP:%d;HZ:%d;F:%d;I:%s,%s;MT:%s\r\n",
-                   rc.us[0], rc.us[1], rc.us[2], rc.us[3], out.left, out.right, vbat, vmin, slew, pos, fs,
-                   stop != 0 ? 1 : 0, number(b, logic), (int)temperatureRead(), rxHz, stop, number(l, left), number(r, right),
+                   "T:%d,%d,%d,%d;M:%d,%d;V:%.1f;VMIN:%.1f;S:%d;B:%d;FS:%u;E:%d;D:%s;BO:%d;TMP:%d;HZ:%d;F:%d;I:%s,%s;MT:%s\r\n",
+                   rc.us[0], rc.us[1], rc.us[2], rc.us[3], out.left, out.right, battery.volts(), battery.min(), slew, pos, fs,
+                   stop != 0 ? 1 : 0, drive, brownout ? 1 : 0, (int)temperatureRead(), rxHz, stop, number(l, left), number(r, right),
                    number(t, celsius));
   phone.send(line, n);
 }
@@ -146,6 +145,7 @@ void setup() {
     if (!ledcAttach(pin, PWM_HZ, PWM_BITS)) abort();
     writePulse(pin, control::NEUTRAL);
   }
+  brownout = esp_reset_reason() == ESP_RST_BROWNOUT;
   rcCapture.begin();
   Wire.begin(pins::I2C_SDA, pins::I2C_SCL, 400000);
   Wire.setTimeOut(5);

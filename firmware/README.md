@@ -9,7 +9,7 @@ Lefordul, a vezérlési logikája PC-n tesztelt, de **valódi hardveren még nem
 - Bluetooth SPP a meglévő parancsokkal és telemetriával, `TankVass` néven. HC-05 nem kell.
 - VÉSZSTOP visszaigazolással, CH3 kill switch, jelvesztés, beragadt parancs: azonnali, folyamatos 1500 µs.
 - Leállás vagy a hajtás bekapcsolása után csak semleges parancs után indul, RC-ről és appból is.
-- A logika kap előbb tápot: az ESC-k már stabil 1500 µs mellett kapcsolhatók be. A bal INA226 figyeli a hajtásakkut.
+- A logika kap előbb tápot: az ESC-k már stabil 1500 µs mellett kapcsolhatók be. A bal INA226 figyeli, kap-e áramot a hajtás.
 - Tolatás előre menet után csak 2 s semleges után (ESC-függő, állítható).
 - Oldalanként legfeljebb 60% kimenet, amíg a motor KV-ja ismeretlen (`OUTPUT_CEILING_PCT`).
 - Egyetlen telefon vezérelheti: az első csatlakozó. Telefoncsere vagy a párosítás törlése után az ESP32 BOOT gombját 3 s-ig nyomva kell tartani.
@@ -17,7 +17,8 @@ Lefordul, a vezérlési logikája PC-n tesztelt, de **valódi hardveren még nem
 - A legmelegebb DS18B20 70 °C felett leállít. Az áram- és hőhatár óvatos kezdőérték, az ESC valódi határa ismeretlen.
 - Áram- vagy hőleállás az appból oldható fel, telefon nélkül újraindítással.
 - **Bekötetlen szenzorral elindul, de az adott védelem nélkül.** Az app ilyenkor kötőjelet mutat.
-- A külön 3S vezérlőakkut is méri; az app 10,5 V alatt figyelmeztet, 9,5 V alatt kritikusat jelez.
+- Az egyetlen 3S akkut a GPIO32 méri, kikapcsolt főkapcsolónál is. Az app 10,5 V alatt figyelmeztet, 9,5 V alatt kritikusat jelez.
+- Jelzi, ha feszültségesés (brownout) miatt indult újra. Teljes áramkimaradás után ezt nem tudja megkülönböztetni a bekapcsolástól.
 - Lefagyáskor a watchdog újraindít; ehhez kell a 74HCT125 `/OE` külső felhúzása.
 
 ## Mi hiányzik

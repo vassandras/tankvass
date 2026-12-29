@@ -3,6 +3,7 @@
 #include <cstdlib>
 #include <initializer_list>
 #include <vector>
+#include "../tankvass_esp32/battery.h"
 #include "../tankvass_esp32/control.h"
 #include "../tankvass_esp32/phone_gate.h"
 
@@ -276,6 +277,20 @@ static void survivesMillisWrap() {
   CHECK(o.left == 1675 && !c.estop());
 }
 
+static void batteryTracksLowestUntilReset() {
+  BatteryMeter b;
+  b.update(0.2f); // USB-rol, akku nelkul
+  CHECK(b.volts() == 0.0f && b.min() == 0.0f);
+  b.update(12.4f);
+  for (int i = 0; i < 50; i++) b.update(10.0f);
+  for (int i = 0; i < 50; i++) b.update(12.0f);
+  CHECK(b.volts() > 11.9f && b.min() < 10.1f);
+  b.update(0.0f); // Lehuzott akku nem irja felul a mert legkisebbet
+  CHECK(b.volts() == 0.0f && b.min() > 9.9f);
+  b.update(12.0f);
+  b.resetMin();
+  CHECK(b.min() == 12.0f);
+}
 int main() {
   bootsNeutralAndArmsAfterHold();
   drivesAndRespectsMaxSpeed();
@@ -298,6 +313,7 @@ int main() {
   overheatStopsUntilCool();
   onlyFirstPhoneIsAccepted();
   survivesMillisWrap();
-  printf(failures ? "SIKERTELEN: %d hiba\n" : "SIKERES: 21 teszt\n", failures);
+  batteryTracksLowestUntilReset();
+  printf(failures ? "SIKERTELEN: %d hiba\n" : "SIKERES: 22 teszt\n", failures);
   return failures != 0;
 }

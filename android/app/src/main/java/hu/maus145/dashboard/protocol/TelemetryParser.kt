@@ -10,6 +10,12 @@ object TelemetryParser {
 
     private fun String?.toReading(): Float? = this?.trim()?.toFloatOrNull()?.takeIf { it.isFinite() }
 
+    private fun String?.toFlag(): Boolean? = when (this) {
+        "1" -> true
+        "0" -> false
+        else -> null
+    }
+
     fun parseLine(rawLine: String): TelemetrySnapshot? {
         val line = rawLine.trim()
         if (line.isEmpty()) return null
@@ -45,12 +51,6 @@ object TelemetryParser {
         val mcuTemp = fields["TMP"]?.toIntOrNull() ?: 31
         val rxHz = fields["HZ"]?.toIntOrNull() ?: 50
 
-        val estopActive = when (fields["E"]) {
-            "1" -> true
-            "0" -> false
-            else -> null
-        }
-
         val amps = fields["I"]?.split(',')
 
         return TelemetrySnapshot(
@@ -65,10 +65,11 @@ object TelemetryParser {
             slewRatePct = slew,
             benediniPos = bPos,
             failSafeCount = fsCount,
-            logicVolts = fields["LV"].toReading(),
+            driveOn = fields["D"].toFlag(),
+            brownout = fields["BO"].toFlag() == true,
             mcuTempC = mcuTemp,
             rxHz = rxHz,
-            estopActive = estopActive,
+            estopActive = fields["E"].toFlag(),
             stopReason = fields["F"]?.toIntOrNull()?.let { code -> StopReason.entries.find { it.code == code } },
             leftAmps = amps?.getOrNull(0).toReading(),
             rightAmps = amps?.getOrNull(1).toReading(),

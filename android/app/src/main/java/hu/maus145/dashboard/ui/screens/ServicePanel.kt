@@ -128,8 +128,8 @@ fun ServicePanel(
             ServiceCard("Hibák szimulálása") {
                 ButtonRow {
                     ServiceButton("CH3 leállító", actions.onToggleCh3KillSwitch, isActive = uiState.virtualCh3KillActive)
-                    ServiceButton("Hajtásakku esése", actions.onSimulateVoltageSag)
-                    ServiceButton("Vezérlőakku merül", actions.onToggleLogicBatteryLow, isActive = uiState.isLogicBatteryLowSimulated)
+                    ServiceButton("Akku esése", actions.onSimulateVoltageSag)
+                    ServiceButton("Főkapcsoló ki", actions.onToggleDrivePower, isActive = uiState.telemetry.driveOn == false)
                     ServiceButton("Jelvesztés", actions.onSimulateFailSafe)
                     ServiceButton(
                         if (uiState.isSimAudioMuted) "Szimulátorhang: ki" else "Szimulátorhang: be",
@@ -163,7 +163,7 @@ class ServiceActions(
     val onStartPreFlight: () -> Unit,
     val onToggleCh3KillSwitch: () -> Unit,
     val onSimulateVoltageSag: () -> Unit,
-    val onToggleLogicBatteryLow: () -> Unit,
+    val onToggleDrivePower: () -> Unit,
     val onSimulateFailSafe: () -> Unit,
     val onToggleSimAudioMute: () -> Unit,
     val onSetEk2Mode: (Ek2Mode) -> Unit,

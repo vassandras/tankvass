@@ -74,7 +74,7 @@ Minden App → Arduino csomag **`START_BYTE = 255`** bájttal kezdődik és **`E
 `T:ch1,ch2,ch3,ch4;M:d6,d7;V:vbat;VMIN:vmin;S:slew;B:pos;FS:cnt\n`
 - Példa: `T:1500,1502,1000,2000;M:1500,1500;V:12.4;VMIN:11.8;S:2;B:3;FS:0`
 - Opcionális mezők a sor végén: `E:0|1` = vezérlő oldali VÉSZSTOP visszaigazolás. Az app a `202` VÉSZSTOP keretet `100 ms`-onként ismétli, amíg `E:1` nem érkezik, és `E:1` esetén akkor is VÉSZSTOP-ba lép, ha azt a vezérlő indította.
-- Az ESP32 további mezői: `F:` = leállás oka (`0` nincs, `1` kapcsolatvesztés, `2` app, `3` túláram, `4` túlmelegedés, `5` árammérő kiesése), `I:bal,jobb` = áram (A), `MT:` = legmelegebb hajtásszenzor (°C), `LV:` = külön 3S vezérlőakku (V; `VCC:` helyett). Hiányzó mérés: `-`.
+- Az ESP32 további mezői: `F:` = leállás oka (`0` nincs, `1` kapcsolatvesztés, `2` app, `3` túláram, `4` túlmelegedés, `5` árammérő kiesése), `I:bal,jobb` = áram (A), `MT:` = legmelegebb hajtásszenzor (°C), `D:0|1` = kap-e áramot a hajtás a főkapcsoló után, `BO:1` = feszültségesés miatt újraindult (a VMIN nullázása nyugtázza). A `V:` és a `VMIN:` az egyetlen 3S akku a GPIO32-ről. Hiányzó mérés: `-`.
 - A `TelemetryParser` minden hibás/csonka sort eldob (számláltan naplózza), és soha nem dob kezeletlen kivételt (`R07`, `R09`).
 
 ---
@@ -82,7 +82,7 @@ Minden App → Arduino csomag **`START_BYTE = 255`** bájttal kezdődik és **`E
 ## 3. Adatmodell & Perzisztencia (`StateFlow` + `DataStore`)
 
 - **`TankSettings`:** `profileId` (`INDOOR | OUTDOOR | CUSTOM`), `mixMode`, `swapCh1Ch2`, `revLeft`, `revRight`, `mixRatio (20..100)`, `maxSpeed (20..100)`, `slewRate (1..100)`, `deadband (0..50)`, `ch1Trim (-100..100)`, `ch2Trim (-100..100)`, `auxCh3`, `auxCh4`. Automatikus szinkron elengedéskor / `200 ms` debounce-szal (`D8`).
-- **`BatteryConfig`:** `chemistry` (`LIPO_2S` [alapérték, 6,4–8,4 V, riasztás `< 7,0 V` / `< 6,4 V`], `LIPO_3S` [9,6–12,6 V], `PB_12V` [10,5–12,8 V], `NIMH_10S` [10,0–14,0 V]), `vCalFactor` (`0.85..1.15`, multiméteres `A0` korrekció).
+- **`BatteryConfig`:** `chemistry` (`LIPO_3S` [alapérték, 9,6–12,6 V, riasztás `< 10,5 V` / `< 9,5 V`], `LIPO_2S` [6,4–8,4 V, riasztás `< 7,0 V` / `< 6,4 V`], `PB_12V` [10,5–12,8 V], `NIMH_10S` [10,0–14,0 V]), `vCalFactor` (`0.85..1.15`, multiméteres `A0` korrekció).
 - **`TurretHomeConfig`:** `mode` (`SERVO_1500 | TIMED_SPINDLE`), `estimatedDeg`, `spindleRateDegPerSec`.
 - **`ConnectionHealth`:** `mode` (`SIMULATOR | HC05_LIVE`), `status`, `lastPacketAgeMs` (`> 500 ms` sárga figyelmeztetés, `> 1500 ms` piros kapcsolatvesztés + Fail-Safe).
 - **`Ek2State`, `BenediniState`, `SmartRoutineState`, `WiringChecklistState` (`DataStore`)** és **`EventLogEntry`** (RAM max. `200` sor + Android CSV export `D9`).
